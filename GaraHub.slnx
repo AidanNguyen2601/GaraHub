@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Gara.Api/Gara.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Gara.Tests/Gara.Tests.csproj" />
+  </Folder>
+</Solution>

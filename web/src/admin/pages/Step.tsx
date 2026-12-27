@@ -1,0 +1,37 @@
+import { useState } from 'react'
+import { Alert, Button, Drawer, Input, Modal, Select, Space, Tag as Chip } from 'antd'
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
+import { Link } from 'react-router-dom'
+import { Ask, Attach, Facts, hm, Load, mins, money, Num, StampIn, Tag, trade, useGet, useSend, useSession, when } from '../ui'
+
+export const stepStatus: Record<string, string> = { Waiting: 'Chưa làm', Working: 'Đang làm', Paused: 'Tạm dừng', Check: 'Chờ kiểm tra', Done: 'Xong' }
+export const pauseReason: Record<string, string> = { Parts: 'Chờ phụ tùng', Customer: 'Chờ khách', Bay: 'Chờ khoang', Break: 'Nghỉ', Switch: 'Chuyển việc', Done: 'Báo xong', Closing: 'Hết ca' }
+
+/** Ngăn chi tiết một công đoạn: phân thợ, giờ công, ảnh, kiểm tra. */
+export function StepDrawer({ jobId, stepId, onClose }: { jobId: number; stepId: number; onClose: () => void }) {
+  const job = useGet<any>(`/jobs/${jobId}`, 20_000)
+  return <Drawer open size={560} onClose={onClose} title={job.data ? <>{job.data.lines.flatMap((l: any) => l.steps).find((x: any) => x.id === stepId)?.name} <small><Link to={`/lenh/${jobId}`}>{job.data.code}</Link></small></> : 'Công đoạn'}><Load q={job}>{j => { const x = j.lines.flatMap((l: any) => l.steps.map((v: any) => ({ ...v, line: l.name }))).find((v: any) => v.id === stepId); return x ? <Body key={x.id} j={j} x={x} /> : <p>Công đoạn không còn trong lệnh.</p> }}</Load></Drawer>
+}
+function Body({ j, x }: { j: any; x: any }) {
+  const s = useSession(), lead = s.is('Manager', 'Foreman'), { send, busy } = useSend(), live = j.status === 'Working' || j.status === 'Checking', [fix, setFix] = useState<any>(null)
+  return <><Space wrap style={{ marginBottom: 12 }}><Tag v={x.status} m={stepStatus} />{x.reason && <Tag v="Paused" m={{ Paused: pauseReason[x.reason] }} />}{x.redo > 0 && <Tag v="x" c="red" m={{ x: `Làm lại lần ${x.redo}` }} />}</Space>
+    {x.redoNote && <Alert type="warning" title={`Cần làm lại: ${x.redoNote}`} style={{ marginBottom: 12 }} />}
+    <Facts list={[['Hạng mục', x.line], ['Tổ', trade[x.trade]], ['Định mức', mins(x.minutes)], ['Đã làm', <span className={x.real > x.minutes ? 'red' : ''}>{mins(x.real)}</span>], ['Khoang', x.bay], ['Dự kiến làm lúc', when(x.plannedAt)], ['Tiền khoán', x.pieceRate ? money(x.pieceRate) + ' đ' : ''], ['Người kiểm tra', x.checkedBy], ['Ghi chú của thợ', x.note]]} />
+    {x.status === 'Check' && lead && <Space style={{ marginTop: 14 }}><Button type="primary" loading={busy} onClick={() => send('POST', `/steps/${x.id}/check`, { pass: true }, 'Đã đạt.')}>Đạt</Button><Ask title="Trả lại làm lại" reason="Chỗ cần làm lại" ok="Trả lại thợ" danger onOk={note => send('POST', `/steps/${x.id}/check`, { pass: false, note }, 'Đã trả lại thợ.')}>{o => <Button danger onClick={o}>Làm lại</Button>}</Ask></Space>}
+    {lead && live && x.status !== 'Done' ? <Assign key={JSON.stringify(x.workers.map((w: any) => [w.userId, w.share]))} x={x} /> : x.workers.length > 0 && <p style={{ marginTop: 14 }}>{x.workers.map((w: any) => <Chip key={w.userId}>{w.name}{x.workers.length > 1 && ` ${w.share}%`}</Chip>)}</p>}
+    {lead && ['Working', 'Paused'].includes(x.status) && <Button style={{ marginTop: 10 }} loading={busy} onClick={() => send('POST', `/steps/${x.id}/finish`, {}, 'Đã báo xong thay thợ.')}>Báo xong thay thợ</Button>}
+    {x.logs.length > 0 && <><h3 style={{ margin: '20px 0 6px' }}>Giờ công</h3><div className="rows">{x.logs.map((l: any) => <div key={l.id}><span className="clock">{hm(l.startedAt)}</span><span>{l.name}<small>{l.endedAt ? `đến ${when(l.endedAt)}, ${pauseReason[l.reason]?.toLowerCase()}` : 'đang chạy'}{l.rework && ', làm lại'}{l.auto && <b className="red">, tự dừng vì quên tắt</b>}</small></span><span className="num">{l.endedAt ? mins(l.minutes) : ''} {lead && l.endedAt && <Button size="small" onClick={() => setFix({ ...l, from: l.startedAt, to: l.endedAt, why: '' })}>Sửa</Button>}</span></div>)}</div></>}
+    <h3 style={{ margin: '20px 0 0' }}>Ảnh công đoạn</h3>{x.needsPhoto && <small>Bắt buộc có ảnh trước khi báo xong. Chủ xe xem được ảnh này.</small>}<Attach owner={`step:${x.id}`} canAdd={live} />
+    <Modal open={!!fix} title={`Sửa giờ của ${fix?.name}`} okText="Lưu giờ" cancelText="Quay lại" confirmLoading={busy} okButtonProps={{ disabled: !fix?.why.trim() }} onCancel={() => setFix(null)} onOk={async () => { if (await send('PUT', `/logs/${fix.id}`, { from: fix.from, to: fix.to, reason: fix.why }, 'Đã sửa giờ.')) setFix(null) }}>{fix && <Space orientation="vertical" style={{ width: '100%' }}><label>Bắt đầu<StampIn value={fix.from} onChange={v => setFix({ ...fix, from: v })} /></label><label>Kết thúc<StampIn value={fix.to} onChange={v => setFix({ ...fix, to: v })} /></label><Input placeholder="Lý do sửa" aria-label="Lý do sửa" value={fix.why} onChange={e => setFix({ ...fix, why: e.target.value })} /></Space>}</Modal></>
+}
+export function Assign({ x, onDone }: { x: any; onDone?: () => void }) {
+  const crew = useGet<any[]>('/crew').data ?? [], bays = useGet<any[]>('/bays').data ?? [], { send, busy } = useSend()
+  const [who, setWho] = useState<{ userId?: number; share: number }[]>(x.workers.length ? x.workers.map((w: any) => ({ userId: w.userId, share: w.share })) : [{ share: 100 }]), [bay, setBay] = useState<number | undefined>(x.bayId ?? undefined), [plan, setPlan] = useState<string | undefined>(x.plannedAt ?? undefined)
+  const sorted = [...crew].sort((a, b) => +b.trades.includes(x.trade) - +a.trades.includes(x.trade) || a.queueMinutes - b.queueMinutes), sum = who.reduce((a, w) => a + (w.share || 0), 0)
+  const opt = (c: any) => ({ value: c.id, label: `${c.fullName}${c.trades.includes(x.trade) ? '' : ' (khác tổ)'}, ${c.now ? 'đang làm' : c.inAt ? 'rảnh' : 'chưa vào ca'}, còn ${mins(c.queueMinutes)} việc` })
+  return <div style={{ marginTop: 16 }}><h3 style={{ marginBottom: 8 }}>Phân thợ</h3>
+    {who.map((w, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 92px 36px', gap: 8, marginBottom: 8 }}><Select aria-label="Thợ" placeholder="Chọn thợ" value={w.userId} popupMatchSelectWidth={false} options={sorted.filter(c => c.id === w.userId || !who.some(o => o.userId === c.id)).map(opt)} onChange={v => setWho(who.map((o, k) => k === i ? { ...o, userId: v } : o))} /><Num aria-label="Tỷ lệ công" suffix="%" value={w.share} onChange={v => setWho(who.map((o, k) => k === i ? { ...o, share: v ?? 0 } : o))} /><Button icon={<DeleteOutlined />} aria-label="Bỏ thợ" onClick={() => setWho(who.filter((_, k) => k !== i))} /></div>)}
+    <Button size="small" icon={<PlusOutlined />} onClick={() => { const n = who.length + 1, share = Math.floor(100 / n); setWho([...who.map((w, i) => ({ ...w, share: i ? share : 100 - share * (n - 1) })), { share }]) }}>Thêm thợ cùng làm</Button>
+    <div className="form2" style={{ margin: '12px 0' }}><label>Khoang<Select allowClear style={{ width: '100%' }} placeholder="Chưa xếp" value={bay} onChange={setBay} options={bays.filter(b => b.isActive).map(b => ({ value: b.id, label: b.name }))} /></label><label>Dự kiến làm lúc<StampIn value={plan} onChange={setPlan} /></label></div>
+    {who.length > 0 && sum !== 100 && <p className="red">Tỷ lệ đang cộng {sum}%, cần đủ 100%.</p>}<Button type="primary" loading={busy} disabled={who.some(w => !w.userId) || who.length > 0 && sum !== 100} onClick={async () => { if (await send('POST', `/steps/${x.id}/assign`, { workers: who, bayId: bay ?? null, plannedAt: plan ?? null }, 'Đã phân việc.')) onDone?.() }}>Lưu phân việc</Button></div>
+}

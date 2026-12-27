@@ -1,0 +1,51 @@
+name: garahub
+services:
+  postgres:
+    image: postgres:18
+    container_name: garahub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: garahub
+      POSTGRES_USER: garahub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Thiếu POSTGRES_PASSWORD trong .env}
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - garahub-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U garahub -d garahub"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    # Không mở cổng ra máy chủ: chỉ web trong cùng mạng Docker dùng được.
+
+  web:
+    build: .
+    image: garahub-web
+    container_name: garahub-web
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Gara: Host=postgres;Database=garahub;Username=garahub;Password=${POSTGRES_PASSWORD}
+      Jwt__Key: ${JWT_KEY:?Thiếu JWT_KEY trong .env}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:?Thiếu ADMIN_PASSWORD trong .env}
+      Seed__DemoPassword: ${DEMO_PASSWORD:-}
+      Seed__DemoDays: ${DEMO_DAYS:-21}
+      # Ví điện tử PayHub, để trống là tắt. NoiHeThong.bat của PayHub điền giúp các dòng này trong .env.
+      PayHub__Url: ${PAYHUB_URL:-}
+      PayHub__Key: ${PAYHUB_KEY:-}
+      PayHub__Secret: ${PAYHUB_SECRET:-}
+      PayHub__Ipn: ${PAYHUB_IPN:-}
+      PayHub__Return: ${PAYHUB_RETURN:-}
+      TZ: Asia/Ho_Chi_Minh
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8220}:8080"
+    volumes:
+      - garahub-files:/data/files
+
+volumes:
+  garahub-db:
+  garahub-files:

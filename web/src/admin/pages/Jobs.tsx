@@ -1,0 +1,13 @@
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Button, Input, Tabs } from 'antd'
+import { Plate } from '../../bits'
+import { Grid, money, Page, Tag, useList, useSession, when } from '../ui'
+import { jobStatus } from './Today'
+
+export default function Jobs() {
+  const s = useSession(), nav = useNavigate(), [sp, set] = useSearchParams(), q = sp.get('q') ?? '', tab = sp.get('tab') ?? (q ? 'all' : 'open'), list = useList(`/jobs?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ''}`)
+  return <Page title="Lệnh sửa chữa" extra={s.is('Manager', 'Advisor', 'Foreman') && <Button type="primary" onClick={() => nav('/lenh/moi')}>Tiếp nhận xe</Button>}>
+    <Tabs activeKey={tab} onChange={k => set({ tab: k, ...(q && { q }) })} items={[['open', 'Trong xưởng'], ['quote', 'Báo giá'], ['working', 'Đang sửa'], ['ready', 'Chờ giao'], ['delivered', 'Đã giao'], ['cancelled', 'Đã hủy'], ['all', 'Tất cả']].map(([key, label]) => ({ key, label }))} />
+    <Grid {...list.grid} file="Lệnh sửa chữa" empty={q ? `Không tìm thấy lệnh nào khớp “${q}”` : 'Chưa có lệnh nào'} bar={<Input.Search key={q} allowClear defaultValue={q} placeholder="Biển số, tên, điện thoại, mã lệnh" style={{ width: 290 }} onSearch={v => set({ tab: v ? 'all' : tab, ...(v && { q: v }) })} />} onRow={r => ({ onClick: () => nav(`/lenh/${r.id}`), style: { cursor: 'pointer' } })}
+      cols={[{ title: 'Xe', dataIndex: 'plate', render: (v, r) => <Plate v={v} kind={r.kind} /> }, { title: 'Dòng xe', dataIndex: 'vehicle', render: (v, r) => <><b>{v}</b><br /><small>{r.code}</small></> }, { title: 'Khách', dataIndex: 'customer', render: (v, r) => <>{v}<br /><small>{r.phone}</small></> }, { title: 'Trạng thái', dataIndex: 'status', render: (v, r) => <><Tag v={v} m={jobStatus} />{r.pending > 0 && v !== 'Quoted' && v !== 'Received' && <><br /><small>{r.pending} mục chờ duyệt</small></>}</>, text: r => jobStatus[r.status] }, { title: 'Công đoạn', key: 'st', render: (_, r) => r.steps ? `${r.done}/${r.steps}` : '', text: r => `${r.done}/${r.steps}` }, { title: 'Nhận', dataIndex: 'receivedAt', render: when }, tab === 'delivered' ? { title: 'Giao', dataIndex: 'deliveredAt', render: when } : { title: 'Hẹn giao', dataIndex: 'promisedAt', render: (v, r) => <span className={['Received', 'Quoted', 'Working', 'Checking'].includes(r.status) && new Date(v) < new Date() ? 'red' : ''}>{when(v)}</span> }, { title: 'Cố vấn', dataIndex: 'advisor' }, { title: 'Giá trị', dataIndex: 'total', money: true, render: (v, r) => <>{money(v)}{r.proposed > 0 && <><br /><small>báo giá {money(r.proposed)}</small></>}</> }, { title: 'Còn thu', dataIndex: 'due', money: true, render: v => v > 0 ? money(v) : '' }]} /></Page>
+}
