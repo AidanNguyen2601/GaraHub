@@ -9,7 +9,7 @@ public static class Setup
     public static void Map(RouteGroupBuilder api)
     {
         api.MapGet("/branch", async (GaraDb db) => await db.Branches.FirstAsync(b => b.Id == db.At));
-        api.MapGet("/branches", async (GaraDb db) => await db.Branches.OrderBy(b => b.Id).ToListAsync()).Allow();
+        api.MapGet("/branches", async (GaraDb db) => await db.Branches.OrderBy(b => b.Id).ToListAsync()).Need("branches.edit");
         api.Editable<Branch>("/branches", "Chi nhánh", (b, _) =>
         {
             b.Code = b.Code.Need("mã chi nhánh", 10).ToUpperInvariant();
@@ -21,19 +21,19 @@ public static class Setup
             AppError.If(b.SlotCars is < 0 or > 100 || b.PurchaseLimit < 0 || b.DiscountLimit is < 0 or > 100, "Số nhập không hợp lệ.");
             AppError.If(b.BankBin != "" && (b.BankBin.Length != 6 || !b.BankBin.All(char.IsAsciiDigit)), "Mã ngân hàng gồm 6 chữ số.");
             return Task.CompletedTask;
-        });
+        }, need: "branches.edit");
         api.MapPost("/branches/{id:int}/prepare", async (int id, GaraDb db) =>
         {
             AppError.If(!await db.Branches.AnyAsync(b => b.Id == id), "Chi nhánh không tồn tại.");
             db.At = id;
             await Seed.Basics(db);
             await db.SaveChangesAsync();
-        }).Allow();
+        }).Need("branches.edit");
         api.MapGet("/taxes", async (GaraDb db) => await db.TaxRates.OrderByDescending(t => t.From).ToListAsync());
-        api.Editable<TaxRate>("/taxes", "Thuế suất", (t, _) => { AppError.If(t.Percent is < 0 or > 30, "Thuế suất từ 0 đến 30%."); return Task.CompletedTask; }, roles: Role.Accountant);
-        api.Remove<TaxRate>("/taxes", "Thuế suất", Role.Accountant);
+        api.Editable<TaxRate>("/taxes", "Thuế suất", (t, _) => { AppError.If(t.Percent is < 0 or > 30, "Thuế suất từ 0 đến 30%."); return Task.CompletedTask; }, need: "taxes.edit");
+        api.Remove<TaxRate>("/taxes", "Thuế suất", "taxes.edit");
         api.MapGet("/bays", async (GaraDb db) => await db.Bays.OrderBy(b => b.SortOrder).ThenBy(b => b.Name).ToListAsync());
-        api.Editable<Bay>("/bays", "Khoang", (b, _) => { b.Name.Need("tên khoang", 50); return Task.CompletedTask; }, roles: [Role.Manager, Role.Foreman]);
+        api.Editable<Bay>("/bays", "Khoang", (b, _) => { b.Name.Need("tên khoang", 50); return Task.CompletedTask; }, need: "bays.edit");
 
         api.MapGet("/operations", async (GaraDb db) => (await db.Operations.AsNoTracking().Include(o => o.Steps).Include(o => o.Parts).ThenInclude(p => p.Item).OrderBy(o => o.Trade).ThenBy(o => o.Name).ToListAsync()).Select(o => new
         {
@@ -55,8 +55,8 @@ public static class Setup
             e.Steps.Clear(); e.Parts.Clear();
             e.Steps.AddRange(dto.Steps.Select(s => new OperationStep { Seq = s.Seq, Name = s.Name, Trade = s.Trade, Minutes = s.Minutes, PieceRate = s.PieceRate, Parallel = s.Parallel, NeedsPhoto = s.NeedsPhoto, NeedsCheck = s.NeedsCheck }));
             e.Parts.AddRange(dto.Parts.Select(p => new OperationPart { ItemId = p.ItemId, Qty = p.Qty }));
-        }, roles: [Role.Manager, Role.Foreman]);
-        api.MapGet("/audit", async (GaraDb db, string? q, int? page, int? size) => await db.Audit.Where(a => q == null || q == "" || EF.Functions.ILike(a.Detail, "%" + q + "%") || EF.Functions.ILike(a.Action, "%" + q + "%")).OrderByDescending(a => a.Id).Select(a => new { a.Id, a.At, User = a.User!.FullName, a.Action, a.Detail }).Paged(page ?? 1, size)).Allow(Role.Manager, Role.Accountant);
+        }, need: "operations.edit");
+        api.MapGet("/audit", async (GaraDb db, string? q, int? page, int? size) => await db.Audit.Where(a => q == null || q == "" || EF.Functions.ILike(a.Detail, "%" + q + "%") || EF.Functions.ILike(a.Action, "%" + q + "%")).OrderByDescending(a => a.Id).Select(a => new { a.Id, a.At, User = a.User!.FullName, a.Action, a.Detail }).Paged(page ?? 1, size)).Need("audit.view");
     }
 }
 

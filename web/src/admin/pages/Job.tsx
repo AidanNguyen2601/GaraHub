@@ -14,7 +14,7 @@ const editFields: FieldDef[] = [{ name: 'promisedAt', label: 'Hẹn giao', kind:
 
 function View({ j }: { j: any }) {
   const s = useSession(), { send, busy } = useSend(), { message } = App.useApp(), [sp, setSp] = useSearchParams(), nav = useNavigate()
-  const desk = s.is('Manager', 'Advisor', 'Foreman'), lead = s.is('Manager', 'Foreman'), till = s.is('Manager', 'Cashier', 'Accountant'), store = s.is('Manager', 'Storekeeper'), live = !['Delivered', 'Cancelled'].includes(j.status), see = !!j.sums
+  const desk = s.can('jobs.edit'), lead = s.can('shop.check'), till = s.can('jobs.pay'), store = s.can('issue.do'), live = !['Delivered', 'Cancelled'].includes(j.status), see = !!j.sums
   const [line, setLine] = useState<any>(null), [step, setStep] = useState<number | null>(null), [open, setOpen] = useState(''), [paper, setPaper] = useState(''), wait = j.lines.filter((l: any) => l.state === 'Proposed'), unsent = wait.filter((l: any) => !l.stateAt)
   const asks = useGet<any[]>(`/asks?jobId=${j.id}`).data ?? [], files = useGet<any[]>(`/jobs/${j.id}/files`).data ?? [], stores = useGet<any[]>('/warehouses').data ?? []
   useEffect(() => { if (sp.has('them') && live && desk) { setLine({ first: { itemId: +sp.get('them')! || undefined, qty: +(sp.get('sl') ?? 1) || 1, text: sp.get('ghi') || '' } }); setSp({}, { replace: true }) } }, [])
@@ -28,7 +28,7 @@ function View({ j }: { j: any }) {
       {desk && live && wait.length > 0 && <Button type={unsent.length ? 'default' : 'primary'} onClick={() => setOpen('decide')}>Ghi khách trả lời</Button>}
       {lead && j.status === 'Checking' && <Button type="primary" onClick={() => nav('/kiem-tra')}>Kiểm tra cuối</Button>}
       {till && live && j.sums.due !== 0 && <Button type={j.status === 'Ready' ? 'primary' : 'default'} onClick={() => setOpen('pay')}>Thu tiền</Button>}
-      {s.is('Manager', 'Advisor', 'Cashier') && j.status === 'Ready' && <Button type={j.sums.due === 0 ? 'primary' : 'default'} onClick={() => setOpen('deliver')}>Giao xe</Button>}
+      {s.can('jobs.deliver') && j.status === 'Ready' && <Button type={j.sums.due === 0 ? 'primary' : 'default'} onClick={() => setOpen('deliver')}>Giao xe</Button>}
       {see && <Dropdown trigger={['click']} menu={{ items: [{ key: 'in', label: 'In phiếu tiếp nhận', onClick: () => print('in') }, { key: 'quote', label: 'In báo giá', onClick: () => print('quote') }, ...j.invoices.map((i: any) => ({ key: i.id, label: `Hóa đơn ${i.code}`, onClick: () => nav(`/thu-chi?hoa-don=${i.id}`) })), ...(j.key ? [{ key: 'link', label: 'Chép đường dẫn cho khách', onClick: () => navigator.clipboard?.writeText(link).then(() => message.success('Đã chép đường dẫn.'), () => Modal.info({ title: 'Đường dẫn cho khách', content: link })) }] : []), ...(desk && live ? [{ type: 'divider' as const }, { key: 'edit', label: 'Sửa thông tin tiếp nhận', onClick: () => setOpen('edit') }, { key: 'cancel', label: 'Hủy lệnh', danger: true, onClick: () => setOpen('cancel') }] : [])] }}><Button>Thêm</Button></Dropdown>}</div></div>
     {j.checkNote && live && j.status !== 'Ready' && <Alert type="warning" title={`Kiểm tra cuối chưa đạt: ${j.checkNote}`} style={{ marginBottom: 14 }} />}{j.cancelReason && <Alert type="info" title={`Lệnh đã hủy: ${j.cancelReason}`} style={{ marginBottom: 14 }} />}
     {on.length > 0 && <Panel><Track lines={on} names onPick={setStep} on={step ?? undefined} /></Panel>}

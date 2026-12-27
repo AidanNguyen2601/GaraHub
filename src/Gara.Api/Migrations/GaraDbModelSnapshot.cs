@@ -475,6 +475,103 @@ namespace Gara.Api.Migrations
                     b.ToTable("Customers");
                 });
 
+            modelBuilder.Entity("Gara.Api.Data.Dashboard", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Widgets")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Dashboards");
+                });
+
+            modelBuilder.Entity("Gara.Api.Data.Dataset", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Chart")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Columns")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Folder")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.PrimitiveCollection<List<int>>("GroupIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Params")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Sql")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Datasets");
+                });
+
             modelBuilder.Entity("Gara.Api.Data.Earning", b =>
                 {
                     b.Property<int>("Id")
@@ -1381,6 +1478,47 @@ namespace Gara.Api.Migrations
                     b.ToTable("PayrollLine");
                 });
 
+            modelBuilder.Entity("Gara.Api.Data.PermGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.PrimitiveCollection<List<string>>("Grants")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.PrimitiveCollection<List<string>>("Seen")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("System")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("System")
+                        .IsUnique();
+
+                    b.ToTable("PermGroups");
+                });
+
             modelBuilder.Entity("Gara.Api.Data.Purchase", b =>
                 {
                     b.Property<int>("Id")
@@ -1846,6 +1984,10 @@ namespace Gara.Api.Migrations
                         .IsRequired()
                         .HasColumnType("integer[]");
 
+                    b.PrimitiveCollection<List<string>>("Denies")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<int>("FailedLogins")
                         .HasColumnType("integer");
 
@@ -1853,6 +1995,14 @@ namespace Gara.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.PrimitiveCollection<List<string>>("Grants")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<List<int>>("GroupIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
 
                     b.Property<decimal>("HourRate")
                         .HasPrecision(18, 4)
@@ -1880,6 +2030,11 @@ namespace Gara.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Prefs")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("Role")
                         .IsRequired()

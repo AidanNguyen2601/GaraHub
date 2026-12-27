@@ -46,15 +46,15 @@ public static class People
 
     public static void Map(RouteGroupBuilder api)
     {
-        var g = api.MapGroup("").Allow([.. Desk, Role.Accountant]);
+        var g = api.MapGroup("").Need("customers.view");
         g.MapGet("/customers", async (GaraDb db, string? q, int? page, int? size) =>
         {
             var query = db.Customers.AsQueryable();
             if (!string.IsNullOrWhiteSpace(q)) { var (like, plate) = (Like(q), LikePlate(q)); query = query.Where(c => EF.Functions.ILike(c.Name, like) || c.Phone.Contains(q.Trim()) || plate != "%%" && db.Vehicles.Any(v => v.CustomerId == c.Id && EF.Functions.ILike(v.Plate, plate))); }
             return await query.OrderBy(c => c.Name).ThenBy(c => c.Id).Select(c => new { c.Id, c.Name, c.Phone, c.Email, c.Address, c.TaxCode, c.PartnerId, Partner = c.Partner!.Name, c.AccessCode, c.Note, Vehicles = db.Vehicles.Where(v => v.CustomerId == c.Id).Select(v => new { v.Id, v.Plate, v.Kind, v.Make, v.Model }).ToList(), Spent = db.Invoices.IgnoreQueryFilters().Where(i => i.Job!.CustomerId == c.Id && i.Payer == Payer.Customer).Sum(i => i.Total), Last = db.Jobs.IgnoreQueryFilters().Where(j => j.CustomerId == c.Id).Max(j => (DateTimeOffset?)j.ReceivedAt) }).Paged(page ?? 1, size);
         });
-        g.MapPut("/customers/{id:int}", (int id, CustomerReq r, Ops ops) => ops.Run(async () => { await ops.SaveCustomer(r, id); ops.Log("Sửa khách hàng", r.Name); })).Allow(Desk);
-        g.MapPost("/customers/{id:int}/code", (int id, Ops ops) => ops.Run(async () => { var c = await ops.Db.Customers.FindAsync(id) ?? throw AppError.NotFound("Khách hàng"); (c.AccessCode, c.Stamp) = (Ops.Code(), Guid.NewGuid()); ops.Log("Cấp lại mã khách", c.Name); return new { c.AccessCode }; })).Allow(Desk);
+        g.MapPut("/customers/{id:int}", (int id, CustomerReq r, Ops ops) => ops.Run(async () => { await ops.SaveCustomer(r, id); ops.Log("Sửa khách hàng", r.Name); })).Need("customers.edit");
+        g.MapPost("/customers/{id:int}/code", (int id, Ops ops) => ops.Run(async () => { var c = await ops.Db.Customers.FindAsync(id) ?? throw AppError.NotFound("Khách hàng"); (c.AccessCode, c.Stamp) = (Ops.Code(), Guid.NewGuid()); ops.Log("Cấp lại mã khách", c.Name); return new { c.AccessCode }; })).Need("customers.edit");
 
         g.MapGet("/vehicles", async (GaraDb db, string? q, VehicleKind? kind, int? page, int? size) =>
         {
@@ -70,7 +70,7 @@ public static class People
             return new { vehicle = v is null ? null : new { v.Id, v.Plate, v.Kind, v.Make, v.Model, v.Year, v.Color, v.Vin, v.EngineNo, v.Km, v.InspectionDue, v.Note }, customer = v?.Customer is { } c ? new { c.Id, c.Name, c.Phone, c.Email, c.Address, c.TaxCode, c.PartnerId, c.Note } : null, open = v is null ? null : await db.Jobs.IgnoreQueryFilters().Where(j => j.VehicleId == v.Id && j.Status != JobStatus.Delivered && j.Status != JobStatus.Cancelled).Select(j => new { j.Id, j.Code, Branch = j.Branch!.Name, Here = j.BranchId == db.At }).FirstOrDefaultAsync(), appointment = await db.Appointments.Where(a => a.Plate == p && a.Status == AppointmentStatus.Booked).OrderBy(a => a.At).Select(a => new { a.Id, a.At, a.Name, a.Phone, a.Vehicle, a.Want, a.Kind }).FirstOrDefaultAsync() };
         });
         g.MapGet("/vehicles/{id:int}", async (int id, GaraDb db) => await History(db, id));
-        g.MapPut("/vehicles/{id:int}", (int id, VehicleReq r, Ops ops) => ops.Run(async () => { await ops.SaveVehicle(r, null, id); ops.Log("Sửa thông tin xe", r.Plate); })).Allow(Desk);
+        g.MapPut("/vehicles/{id:int}", (int id, VehicleReq r, Ops ops) => ops.Run(async () => { await ops.SaveVehicle(r, null, id); ops.Log("Sửa thông tin xe", r.Plate); })).Need("customers.edit");
 
         // Xe đến hạn bảo dưỡng, đăng kiểm trong khoảng tới, bỏ qua xe đã hẹn gọi lại sau.
         g.MapGet("/reminders", async (GaraDb db, int? days) =>
@@ -83,19 +83,19 @@ public static class People
         {
             AppError.If(!await ops.Db.Vehicles.AnyAsync(v => v.Id == id), "Xe không tồn tại.");
             ops.Db.Calls.Add(new CareCall { VehicleId = id, At = Clock.UtcNow, UserId = ops.Me.Id, Result = r.Result.Need("kết quả gọi"), Again = r.Again });
-        })).Allow(Desk);
+        })).Need("customers.edit");
 
         g.MapGet("/appointments", async (GaraDb db, DateOnly from, DateOnly to) => await db.Appointments.Where(a => a.At >= from.Start() && a.At < to.AddDays(1).Start()).OrderBy(a => a.At).ToListAsync());
-        g.MapPost("/appointments", (AppointmentReq r, Ops ops) => ops.Run(async () => { var a = await Book(ops, r, false); await ops.Db.SaveChangesAsync(); return new { a.Id, a.Code }; })).Allow(Desk);
+        g.MapPost("/appointments", (AppointmentReq r, Ops ops) => ops.Run(async () => { var a = await Book(ops, r, false); await ops.Db.SaveChangesAsync(); return new { a.Id, a.Code }; })).Need("appointments.edit");
         g.MapPost("/appointments/{id:int}/{status}", (int id, AppointmentStatus status, Ops ops) => ops.Run(async () =>
         {
             var a = await ops.Db.Appointments.FirstOrDefaultAsync(x => x.Id == id) ?? throw AppError.NotFound("Lịch hẹn");
             AppError.If(a.Status != AppointmentStatus.Booked || status is AppointmentStatus.Booked or AppointmentStatus.Arrived, "Lịch hẹn đã kết thúc.");
             a.Status = status;
-        })).Allow(Desk);
+        })).Need("appointments.edit");
 
         g.MapGet("/feedbacks", async (GaraDb db, int? page, int? size) => await db.Feedbacks.OrderByDescending(f => f.Id).Select(f => new { f.Id, f.JobId, f.Job!.Code, f.Job.Vehicle!.Plate, Customer = f.Job.Customer!.Name, f.Score, f.Comment, f.Reply, f.At }).Paged(page ?? 1, size));
-        g.MapPost("/feedbacks/{id:int}/reply", (int id, ReasonReq r, Ops ops) => ops.Run(async () => { var f = await ops.Db.Feedbacks.FirstOrDefaultAsync(x => x.Id == id) ?? throw AppError.NotFound("Đánh giá"); f.Reply = r.Reason.Need("nội dung trả lời", 1000); })).Allow(Desk);
+        g.MapPost("/feedbacks/{id:int}/reply", (int id, ReasonReq r, Ops ops) => ops.Run(async () => { var f = await ops.Db.Feedbacks.FirstOrDefaultAsync(x => x.Id == id) ?? throw AppError.NotFound("Đánh giá"); f.Reply = r.Reason.Need("nội dung trả lời", 1000); })).Need("feedbacks.reply");
     }
 
     /// <summary>Hồ sơ xe: mọi lần sửa ở mọi chi nhánh và các hạng mục còn bảo hành.</summary>

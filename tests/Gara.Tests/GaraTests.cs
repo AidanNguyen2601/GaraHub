@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -429,5 +430,39 @@ public class GaraTests(App app) : IClassFixture<App>
         Assert.Equal(0, await Count($"""SELECT count(*)::int AS "Value" FROM "Logs" a JOIN "Logs" b ON a."UserId"=b."UserId" AND b."Id"<={app.LastDemoLog} AND a."Id"<b."Id" AND a."StartedAt"<b."EndedAt" AND b."StartedAt"<a."EndedAt" """));
         Assert.Equal(0, await Count("""SELECT count(*)::int AS "Value" FROM "Jobs" j WHERE "Status"='Delivered' AND (SELECT coalesce(sum("Total"),0) FROM "Invoices" i WHERE i."JobId"=j."Id") <> (SELECT coalesce(sum("Amount"),0) FROM "Payments" p WHERE p."JobId"=j."Id" AND p."VoidedAt" IS NULL)"""));
         Assert.Equal(0, await Count("""SELECT count(*)::int AS "Value" FROM "Invoices" i WHERE "Total" <> (SELECT sum("Amount") FROM "InvoiceLine" l WHERE l."InvoiceId"=i."Id") OR "Net"+"Tax"<>"Total" """));
+    }
+
+    [Fact]
+    public async Task Phan_quyen_theo_nhom_nguoi_dung_va_khong_cap_vuot_quyen()
+    {
+        var (admin, tho, quanly) = (await app.As("admin"), await app.As("tho4"), await app.As("quanly"));
+        // Nhóm mặc định giữ đúng cách phân quyền cũ: thợ không xem báo cáo, không xem danh sách lệnh.
+        Assert.Equal(HttpStatusCode.Forbidden, (await tho.GetAsync("/api/reports/service?from=2026-01-01&to=2026-01-31")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await tho.GetAsync("/api/jobs?tab=open")).StatusCode);
+        var me = await tho.Get("/auth/me");
+        Assert.Contains("work.clock", me.GetProperty("perms").EnumerateArray().Select(x => x.GetString()));
+
+        // Nhóm mới có quyền báo cáo, gán thêm cho thợ: có hiệu lực ngay, không cần đăng nhập lại.
+        var g = (await admin.Post("/groups", new { name = "Xem báo cáo", grants = new[] { "reports.view" } })).Id();
+        var uid = await UserId("tho4");
+        var user = (await admin.Get("/users")).EnumerateArray().First(u => u.Id() == uid);
+        var body = JsonSerializer.Deserialize<Dictionary<string, object?>>(user.GetRawText())!;
+        var groups = user.GetProperty("groupIds").EnumerateArray().Select(x => x.GetInt32()).Append(g).ToList();
+        body["groupIds"] = groups;
+        Assert.True((await admin.PutAsJsonAsync($"/api/users/{uid}", body)).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await tho.GetAsync("/api/reports/service?from=2026-01-01&to=2026-01-31")).StatusCode);
+
+        // Bỏ riêng một quyền của nhóm: chặn lại.
+        body["denies"] = new[] { "reports.view" };
+        Assert.True((await admin.PutAsJsonAsync($"/api/users/{uid}", body)).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await tho.GetAsync("/api/reports/service?from=2026-01-01&to=2026-01-31")).StatusCode);
+
+        // Quản lý không sửa được nhóm quyền và không cấp được quyền mình không có.
+        await quanly.Fail("/groups", new { name = "Lậu", grants = new[] { "groups.edit" } }, HttpStatusCode.Forbidden);
+        body["denies"] = Array.Empty<string>();
+        body["grants"] = new[] { "groups.edit" };
+        var r = await quanly.PutAsJsonAsync($"/api/users/{uid}", body);
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Contains("không cấp được", (await r.Content.ReadAsStringAsync()).ToLower());
     }
 }

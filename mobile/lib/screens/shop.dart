@@ -80,7 +80,7 @@ class JobPage extends StatelessWidget {
         path: '/jobs/$id',
         every: const Duration(seconds: 25),
         builder: (context, j, reload) {
-          final desk = api.can(_desk), lead = api.can(_lead), live = !['Delivered', 'Cancelled'].contains(j['status']), s = j['sums'], v = j['vehicle'], c = j['customer'];
+          final desk = api.may(['jobs.edit'], legacy: _desk), lead = api.may(['shop.check'], legacy: _lead), live = !['Delivered', 'Cancelled'].contains(j['status']), s = j['sums'], v = j['vehicle'], c = j['customer'];
           final wait = (j['lines'] as List).where((l) => l['state'] == 'Proposed').toList(), unsent = wait.where((l) => l['stateAt'] == null).toList();
           Future<void> act(String path, String ok, [Object? body]) async {
             if (await attempt(context, () => api.post(path, body), ok)) await reload();
@@ -153,7 +153,7 @@ class StepPage extends StatelessWidget {
         builder: (context, j, reload) {
           final x = stepsOf(j).firstWhere((s) => s['id'] == stepId, orElse: () => null);
           if (x == null) return const Rows(empty: 'Công đoạn không còn trong lệnh', children: []);
-          final lead = api.can(_lead), live = ['Working', 'Checking'].contains(j['status']);
+          final lead = api.may(['shop.check'], legacy: _lead), assign = api.may(['shop.assign'], legacy: _lead), live = ['Working', 'Checking'].contains(j['status']);
           Future<void> act(String path, String ok, Object body) async {
             if (await attempt(context, () => api.post(path, body), ok)) await reload();
           }
@@ -177,7 +177,7 @@ class StepPage extends StatelessWidget {
               ]),
               const SizedBox(height: 10),
             ],
-            if (lead && live && x['status'] != 'Done')
+            if (assign && live && x['status'] != 'Done')
               BusyButton((x['workers'] as List).isEmpty ? 'Phân thợ' : 'Đổi thợ', () async {
                 if (await go(context, AssignPage(x)) == true) await reload();
               }, quiet: true),
@@ -353,7 +353,7 @@ class AsksPage extends StatelessWidget {
                   if (await attempt(context, () => api.post('/asks/${a['id']}', {'accept': true}), 'Đã ghi nhận.')) await reload();
                 })),
               ]),
-              if (api.can(_desk)) TextButton(onPressed: () => go(context, JobPage(a['jobId'] as int)), child: const Text('Mở lệnh để báo giá thêm')),
+              if (api.may(['jobs.edit'], legacy: _desk)) TextButton(onPressed: () => go(context, JobPage(a['jobId'] as int)), child: const Text('Mở lệnh để báo giá thêm')),
             ]),
           ),
       ]),

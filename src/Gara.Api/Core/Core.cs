@@ -53,9 +53,11 @@ public class Me
     public int? Id => User.Id == 0 ? null : User.Id;
     public string Name => User.Id == 0 ? (CustomerId is null ? "Hệ thống" : "Chủ xe") : User.FullName;
     public bool Is(params Role[] roles) => User.Id != 0 && (User.Role == Role.Admin || roles.Contains(User.Role));
-    public bool Boss => Is(Role.Manager);
-    /// <summary>Người điều hành xưởng.</summary>
-    public bool Lead => Is(Role.Manager, Role.Foreman);
+    /// <summary>Quyền đã tính từ nhóm quyền, quyền thêm và quyền bỏ; nạp ở mỗi yêu cầu.</summary>
+    public HashSet<string> Perms { get; set; } = [];
+    public bool Can(string perm) => User.Id != 0 && User.IsActive && (User.Role == Role.Admin || Perms.Contains(perm));
+    /// <summary>Tính quyền của một người: nhóm, cộng quyền thêm, trừ quyền bỏ.</summary>
+    public static HashSet<string> Resolve(User u, IEnumerable<string> fromGroups) => u.Role == Role.Admin ? [.. Core.Perms.Keys] : [.. fromGroups.Concat(u.Grants).Except(u.Denies).Where(Core.Perms.Keys.Contains)];
 }
 
 /// <summary>Đếm số lần nhập sai theo khóa, giữ trong bộ nhớ.</summary>
@@ -104,6 +106,9 @@ public static class Errors
 public static class Ext
 {
     /// <summary>Giới hạn vai trò; Admin luôn được phép.</summary>
+    /// <summary>Cần ít nhất một trong các quyền; Quản trị chuỗi luôn được.</summary>
+    public static TBuilder Need<TBuilder>(this TBuilder b, params string[] perms) where TBuilder : IEndpointConventionBuilder =>
+        b.RequireAuthorization(p => p.AddRequirements(new PermReq(perms)));
     public static TBuilder Allow<TBuilder>(this TBuilder b, params Role[] roles) where TBuilder : IEndpointConventionBuilder =>
         b.RequireAuthorization(p => p.RequireRole(roles.Append(Role.Admin).Select(r => r.ToString()).ToArray()));
     public static string Cut(this string? s, int max) => (s ??= "").Trim() is var t && t.Length > max ? t[..max] : t;

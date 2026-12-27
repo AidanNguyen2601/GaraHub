@@ -108,7 +108,7 @@ public partial class Ops
         var top = percents.DefaultIfEmpty().Max();
         AppError.If(percents.Any(p => p is < 0 or > 100), "Giảm giá từ 0 đến 100%.");
         var limit = (await Branch()).DiscountLimit;
-        AppError.If(top > limit && !me.Boss, $"Giảm quá {limit:0.##}% cần quản lý thực hiện.");
+        AppError.If(top > limit && !me.Can("approve.price"), $"Giảm quá {limit:0.##}% cần quản lý thực hiện.");
     }
     public async Task<JobLine> AddLine(Job j, LineReq r)
     {
@@ -143,7 +143,7 @@ public partial class Ops
             // Bảo hành dùng chung toàn chuỗi: sửa ở chi nhánh này, bảo hành ở chi nhánh khác.
             var old = await db.JobLines.IgnoreQueryFilters().AsNoTracking().Where(x => x.Id == r.WarrantyOfId && x.State == LineState.Approved && x.Job!.VehicleId == j.VehicleId && x.Job.Status == JobStatus.Delivered).Select(x => new { x.WarrantyMonths, x.WarrantyKm, x.Job!.Km, x.Job.DeliveredAt }).FirstOrDefaultAsync() ?? throw new AppError("Chọn hạng mục cũ được bảo hành.");
             var expired = DateOnly.FromDateTime(old.DeliveredAt!.Value.Local()).AddMonths(old.WarrantyMonths) < Clock.Today || old.WarrantyKm > 0 && j.Km > old.Km + old.WarrantyKm;
-            AppError.If(expired && !me.Lead, "Hạng mục đã hết bảo hành. Quản đốc hoặc quản lý mới được nhận bảo hành.");
+            AppError.If(expired && !me.Can("approve.warranty"), "Hạng mục đã hết bảo hành. Quản đốc hoặc quản lý mới được nhận bảo hành.");
         }
         l.OperationId = op?.Id;
         l.Name = (string.IsNullOrWhiteSpace(r.Name) ? op?.Name : r.Name).Need("tên hạng mục", 200);
@@ -155,7 +155,7 @@ public partial class Ops
         foreach (var p in parts)
         {
             var i = items.GetValueOrDefault(p.ItemId) ?? throw AppError.NotFound("Phụ tùng");
-            AppError.If(p.Price is { } x && x < i.Price && !me.Boss, $"{i.Name}: bán thấp hơn giá niêm yết cần quản lý. Dùng ô giảm giá.");
+            AppError.If(p.Price is { } x && x < i.Price && !me.Can("approve.price"), $"{i.Name}: bán thấp hơn giá niêm yết cần quản lý. Dùng ô giảm giá.");
             l.Parts.Add(new JobPart { ItemId = i.Id, Item = i, Qty = p.Qty, Price = (p.Price ?? i.Price).Whole(), DiscountPercent = p.DiscountPercent });
         }
     }
@@ -165,7 +165,7 @@ public partial class Ops
         var l = j.Lines.FirstOrDefault(x => x.Id == lineId) ?? throw AppError.NotFound("Hạng mục");
         AppError.If(!Editable(j), "Lệnh đã kết thúc.");
         if (l.State != LineState.Approved) { db.JobLines.Remove(l); return; }
-        AppError.If(!me.Lead, "Bỏ hạng mục đã duyệt cần quản đốc hoặc quản lý.");
+        AppError.If(!me.Can("approve.warranty"), "Bỏ hạng mục đã duyệt cần quản đốc hoặc quản lý.");
         AppError.If(l.Steps.Any(s => s.Logs.Count > 0), "Hạng mục đã có giờ công, không bỏ được.");
         AppError.If(l.Parts.Any(p => p.Issued > 0), "Trả phụ tùng về kho trước khi bỏ hạng mục.");
         db.Steps.RemoveRange(l.Steps);
@@ -293,7 +293,7 @@ public partial class Ops
         var p = await db.Payments.Include(x => x.Job).FirstOrDefaultAsync(x => x.Id == id) ?? throw AppError.NotFound("Phiếu thu");
         AppError.If(p.VoidedAt is not null, "Phiếu đã hủy.");
         AppError.If(!Editable(p.Job!), "Xe đã giao, không hủy phiếu được.");
-        AppError.If(p.Date != Clock.Today && !me.Boss, "Hủy phiếu của ngày trước cần quản lý.");
+        AppError.If(p.Date != Clock.Today && !me.Can("approve.void"), "Hủy phiếu của ngày trước cần quản lý.");
         var left = await db.Payments.Where(x => x.JobId == p.JobId && x.Id != p.Id && x.VoidedAt == null && !x.ForInsurer).SumAsync(x => x.Amount);
         AppError.If(left < 0, "Đã hoàn tiền từ phiếu này. Hủy phiếu hoàn trước.");
         (p.VoidedAt, p.VoidReason) = (Clock.UtcNow, reason.Need("lý do hủy"));

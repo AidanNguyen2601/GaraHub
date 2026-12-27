@@ -16,9 +16,10 @@ public static class Jobs
     public static void Map(RouteGroupBuilder api)
     {
         var g = api.MapGroup("/jobs");
-        g.MapGet("/", async (GaraDb db, string? tab, string? q, DateOnly? from, DateOnly? to, int? page, int? size) =>
+        g.MapGet("/", async (GaraDb db, Me me, string? tab, string? q, DateOnly? from, DateOnly? to, int? page, int? size) =>
         {
             var query = db.Jobs.AsNoTracking();
+            if (!me.Can("data.alljobs")) query = query.Where(j => j.AdvisorId == me.Id); // vùng dữ liệu: chỉ lệnh mình nhận
             query = tab switch
             {
                 "open" => query.Where(j => j.Status != JobStatus.Delivered && j.Status != JobStatus.Cancelled),
@@ -38,23 +39,23 @@ public static class Jobs
                 var steps = j.Lines.Where(l => l.State == LineState.Approved).SelectMany(l => l.Steps).ToList();
                 return (object)new { j.Id, j.Code, j.Status, j.Vehicle!.Plate, j.Vehicle.Kind, Vehicle = j.Vehicle.Make + " " + j.Vehicle.Model, Customer = j.Customer!.Name, j.Customer.Phone, Advisor = j.Advisor?.FullName, j.ReceivedAt, j.PromisedAt, j.DeliveredAt, Total = s.Customer + s.Insurer, s.Proposed, s.Due, Pending = j.Lines.Count(l => l.State == LineState.Proposed), Steps = steps.Count, Done = steps.Count(x => x.Status == StepStatus.Done) };
             }).ToList());
-        }).Allow([.. Desk, Role.Cashier, Role.Accountant]);
+        }).Need("jobs.view");
         g.MapGet("/{id:int}", async (int id, Ops ops) => await View(ops, await ops.Job(id), true));
-        g.MapPost("/", (JobReq r, Ops ops) => ops.Run(async () => { var j = await ops.Receive(r); return new { j.Id, j.Code }; })).Allow(Desk);
-        g.MapPut("/{id:int}", (int id, JobPatch r, Ops ops) => ops.Run(() => ops.Edit(id, r))).Allow(Desk);
-        g.MapPost("/{id:int}/lines", (int id, LineReq r, Ops ops) => ops.Run(async () => { var j = await ops.Job(id); var l = await ops.AddLine(j, r); await ops.Db.SaveChangesAsync(); return new { l.Id }; })).Allow(Desk);
-        g.MapPut("/{id:int}/lines/{line:int}", (int id, int line, LineReq r, Ops ops) => ops.Run(() => ops.EditLine(id, line, r))).Allow(Desk);
-        g.MapDelete("/{id:int}/lines/{line:int}", (int id, int line, Ops ops) => ops.Run(() => ops.RemoveLine(id, line))).Allow(Desk);
-        g.MapPost("/{id:int}/quote", (int id, Ops ops) => ops.Run(() => ops.Quote(id))).Allow(Desk);
-        g.MapPost("/{id:int}/decide", (int id, DecideReq r, Ops ops) => ops.Run(async () => { await ops.Decide(id, r.Yes ?? [], r.No ?? [], string.IsNullOrWhiteSpace(r.By) ? ops.Me.Name : r.By); })).Allow(Desk);
-        g.MapPost("/{id:int}/cancel", (int id, ReasonReq r, Ops ops) => ops.Run(() => ops.Cancel(id, r.Reason))).Allow(Role.Manager, Role.Advisor);
-        g.MapPost("/{id:int}/issue", (int id, IssueReq r, Ops ops) => ops.Run(() => ops.Issue(id, r.WarehouseId, r.Lines, r.Back))).Allow(Role.Manager, Role.Storekeeper);
-        g.MapPost("/{id:int}/check", (int id, CheckReq r, Ops ops) => ops.Run(() => ops.CheckJob(id, r.Pass, r.Steps, r.Note))).Allow(Role.Manager, Role.Foreman);
-        g.MapPost("/{id:int}/pay", (int id, PayReq r, Ops ops) => ops.Run(async () => { var p = await ops.Pay(id, r.Kind, r.Method, r.Amount, r.PartnerId, r.Ref); return new { p.Code }; })).Allow(Role.Manager, Role.Cashier, Role.Accountant);
-        g.MapPost("/{id:int}/deliver", (int id, DeliverReq r, Ops ops) => ops.Run(() => ops.Deliver(id, r.NextDate, r.NextKm))).Allow(Role.Manager, Role.Advisor, Role.Cashier);
+        g.MapPost("/", (JobReq r, Ops ops) => ops.Run(async () => { var j = await ops.Receive(r); return new { j.Id, j.Code }; })).Need("jobs.add");
+        g.MapPut("/{id:int}", (int id, JobPatch r, Ops ops) => ops.Run(() => ops.Edit(id, r))).Need("jobs.edit");
+        g.MapPost("/{id:int}/lines", (int id, LineReq r, Ops ops) => ops.Run(async () => { var j = await ops.Job(id); var l = await ops.AddLine(j, r); await ops.Db.SaveChangesAsync(); return new { l.Id }; })).Need("jobs.edit");
+        g.MapPut("/{id:int}/lines/{line:int}", (int id, int line, LineReq r, Ops ops) => ops.Run(() => ops.EditLine(id, line, r))).Need("jobs.edit");
+        g.MapDelete("/{id:int}/lines/{line:int}", (int id, int line, Ops ops) => ops.Run(() => ops.RemoveLine(id, line))).Need("jobs.edit");
+        g.MapPost("/{id:int}/quote", (int id, Ops ops) => ops.Run(() => ops.Quote(id))).Need("jobs.edit");
+        g.MapPost("/{id:int}/decide", (int id, DecideReq r, Ops ops) => ops.Run(async () => { await ops.Decide(id, r.Yes ?? [], r.No ?? [], string.IsNullOrWhiteSpace(r.By) ? ops.Me.Name : r.By); })).Need("jobs.edit");
+        g.MapPost("/{id:int}/cancel", (int id, ReasonReq r, Ops ops) => ops.Run(() => ops.Cancel(id, r.Reason))).Need("jobs.cancel");
+        g.MapPost("/{id:int}/issue", (int id, IssueReq r, Ops ops) => ops.Run(() => ops.Issue(id, r.WarehouseId, r.Lines, r.Back))).Need("issue.do");
+        g.MapPost("/{id:int}/check", (int id, CheckReq r, Ops ops) => ops.Run(() => ops.CheckJob(id, r.Pass, r.Steps, r.Note))).Need("shop.check");
+        g.MapPost("/{id:int}/pay", (int id, PayReq r, Ops ops) => ops.Run(async () => { var p = await ops.Pay(id, r.Kind, r.Method, r.Amount, r.PartnerId, r.Ref); return new { p.Code }; })).Need("jobs.pay");
+        g.MapPost("/{id:int}/deliver", (int id, DeliverReq r, Ops ops) => ops.Run(() => ops.Deliver(id, r.NextDate, r.NextKm))).Need("jobs.deliver");
         g.MapGet("/{id:int}/files", async (int id, GaraDb db) => { AppError.If(!await db.Jobs.AnyAsync(j => j.Id == id), "Lệnh không tồn tại."); return (await Files.OfJob(db, id)).Select(f => new { f.Id, f.Owner, f.Name, f.ContentType, f.At }); });
         // Phụ tùng đã duyệt chờ kho xuất.
-        api.MapGet("/to-issue", async (GaraDb db) => await db.JobParts.Where(p => p.Line!.State == LineState.Approved && p.Issued < p.Qty && p.Line.Job!.BranchId == db.At && p.Line.Job.Status != JobStatus.Delivered && p.Line.Job.Status != JobStatus.Cancelled).OrderBy(p => p.Line!.Job!.PromisedAt).Select(p => new { p.Id, p.Line!.JobId, p.Line.Job!.Code, p.Line.Job.Vehicle!.Plate, p.Line.Job.Vehicle.Kind, Line = p.Line.Name, p.ItemId, Item = p.Item!.Name, ItemCode = p.Item.Code, p.Item.Unit, Need = p.Qty - p.Issued, p.Line.Job.PromisedAt, Stock = db.Balances.Where(b => b.ItemId == p.ItemId && b.Warehouse!.BranchId == db.At).Sum(b => b.Qty) }).ToListAsync()).Allow(Role.Manager, Role.Storekeeper, Role.Advisor, Role.Foreman);
+        api.MapGet("/to-issue", async (GaraDb db) => await db.JobParts.Where(p => p.Line!.State == LineState.Approved && p.Issued < p.Qty && p.Line.Job!.BranchId == db.At && p.Line.Job.Status != JobStatus.Delivered && p.Line.Job.Status != JobStatus.Cancelled).OrderBy(p => p.Line!.Job!.PromisedAt).Select(p => new { p.Id, p.Line!.JobId, p.Line.Job!.Code, p.Line.Job.Vehicle!.Plate, p.Line.Job.Vehicle.Kind, Line = p.Line.Name, p.ItemId, Item = p.Item!.Name, ItemCode = p.Item.Code, p.Item.Unit, Need = p.Qty - p.Issued, p.Line.Job.PromisedAt, Stock = db.Balances.Where(b => b.ItemId == p.ItemId && b.Warehouse!.BranchId == db.At).Sum(b => b.Qty) }).ToListAsync()).Need("issue.view");
     }
 
     /// <summary>
@@ -71,8 +72,8 @@ public static class Jobs
         var bays = await db.Bays.IgnoreQueryFilters().Where(x => x.BranchId == j.BranchId).ToDictionaryAsync(x => x.Id, x => x.Name);
         var insurer = j.InsurerId is { } i ? await db.Partners.Where(p => p.Id == i).Select(p => p.Name).FirstOrDefaultAsync() : null;
         var next = j.Status == JobStatus.Ready ? await ops.NextService(j) : default;
-        var open = !staff || ops.Me.Is(Role.Manager, Role.Foreman, Role.Advisor, Role.Cashier, Role.Accountant);
-        var money = staff && ops.Me.Is(Role.Manager, Role.Accountant, Role.Foreman);
+        var open = !staff || ops.Me.Can("data.price");
+        var money = staff && ops.Me.Can("data.cost");
         var (eta, risk) = Shop.Forecast(b, j);
         return new
         {

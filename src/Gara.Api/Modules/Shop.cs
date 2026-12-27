@@ -75,7 +75,7 @@ public static class Shop
                 var run = mine.FirstOrDefault(l => l.EndedAt is null);
                 return new { t.Id, t.FullName, t.Phone, t.Trades, InAt = here.FirstOrDefault(h => h.UserId == t.Id)?.InAt, Today = mine.Sum(l => l.EndedAt is null ? WorkTime.Logged(b, l.StartedAt, Clock.UtcNow) : l.Minutes), Queue = queue.Count(x => x.UserId == t.Id), QueueMinutes = (int)queue.Where(x => x.UserId == t.Id).Sum(x => x.Left), Now = run is null ? null : new { run.StepId, run.Step!.JobId, run.Step.Name, run.Step.Job!.Code, run.Step.Job.Vehicle!.Plate, run.Step.Job.Vehicle.Kind, run.StartedAt }, Logs = mine.OrderBy(l => l.StartedAt).Select(l => new { l.StepId, l.Step!.JobId, l.Step.Name, l.Step.Job!.Vehicle!.Plate, l.StartedAt, l.EndedAt, l.Rework }) };
             });
-        }).Allow([.. Lead, Role.Advisor]);
+        }).Need("shop.crew");
 
         // Việc của thợ: đang làm, được giao, có thể nhận.
         api.MapGet("/my/steps", async (GaraDb db, Ops ops) =>
@@ -97,12 +97,12 @@ public static class Shop
             return new { now = Clock.UtcNow, inAt = here, mine, open };
         });
         var st = api.MapGroup("/steps/{id:int}");
-        st.MapPost("/assign", (int id, AssignReq r, Ops ops) => ops.Run(() => ops.Assign(id, r.Workers ?? [], r.BayId, r.PlannedAt))).Allow(Lead);
-        st.MapPost("/claim", (int id, Ops ops) => ops.Run(() => ops.Claim(id))).Allow(Role.Technician);
-        st.MapPost("/start", (int id, bool? switching, Ops ops) => ops.Run(() => ops.Start(id, switching == true))).Allow(Role.Technician);
-        st.MapPost("/pause", (int id, PauseReason reason, Ops ops) => ops.Run(() => ops.Pause(id, reason))).Allow(Role.Technician);
-        st.MapPost("/finish", (int id, ReasonReq? r, Ops ops) => ops.Run(() => ops.Finish(id, r?.Reason))).Allow([.. Lead, Role.Technician]);
-        st.MapPost("/check", (int id, CheckReq r, Ops ops) => ops.Run(() => ops.CheckStep(id, r.Pass, r.Note))).Allow(Lead);
+        st.MapPost("/assign", (int id, AssignReq r, Ops ops) => ops.Run(() => ops.Assign(id, r.Workers ?? [], r.BayId, r.PlannedAt))).Need("shop.assign");
+        st.MapPost("/claim", (int id, Ops ops) => ops.Run(() => ops.Claim(id))).Need("work.clock");
+        st.MapPost("/start", (int id, bool? switching, Ops ops) => ops.Run(() => ops.Start(id, switching == true))).Need("work.clock");
+        st.MapPost("/pause", (int id, PauseReason reason, Ops ops) => ops.Run(() => ops.Pause(id, reason))).Need("work.clock");
+        st.MapPost("/finish", (int id, ReasonReq? r, Ops ops) => ops.Run(() => ops.Finish(id, r?.Reason))).Need("work.finish");
+        st.MapPost("/check", (int id, CheckReq r, Ops ops) => ops.Run(() => ops.CheckStep(id, r.Pass, r.Note))).Need("shop.check");
         st.MapPost("/asks", (int id, AskReq r, Ops ops) => ops.Run(async () =>
         {
             AppError.If(!await ops.Db.Steps.AnyAsync(s => s.Id == id && (s.Job!.Status == JobStatus.Working || s.Job.Status == JobStatus.Checking)), "Công đoạn không còn sửa chữa.");
@@ -121,14 +121,14 @@ public static class Shop
             AppError.If(a.Status != AskStatus.Open, "Yêu cầu đã xử lý.");
             if (!r.Accept) r.Reply.Need("lý do từ chối");
             (a.Status, a.Reply, a.DoneBy) = (r.Accept ? AskStatus.Done : AskStatus.Refused, r.Reply.Cut(1000), ops.Me.Name);
-        })).Allow([.. Lead, Role.Advisor, Role.Storekeeper]);
-        api.MapPut("/logs/{id:int}", (int id, FixLogReq r, Ops ops) => ops.Run(() => ops.FixLog(id, r.From, r.To, r.Reason))).Allow(Lead);
-        api.MapGet("/logs", async (GaraDb db, DateOnly from, DateOnly to, int? userId, bool? auto, int? page, int? size) => await db.Logs.Where(l => l.StartedAt >= from.Start() && l.StartedAt < to.AddDays(1).Start() && (userId == null || l.UserId == userId) && (auto != true || l.Auto)).OrderByDescending(l => l.StartedAt).Select(l => new { l.Id, User = l.User!.FullName, l.Step!.JobId, l.Step.Job!.Code, l.Step.Job.Vehicle!.Plate, l.Step.Job.Vehicle.Kind, Step = l.Step.Name, l.Step.Minutes, l.StartedAt, l.EndedAt, Real = l.Minutes, l.Reason, l.Rework, l.Auto }).Paged(page ?? 1, size)).Allow([.. Lead, Role.Accountant]);
+        })).Need("asks.reply");
+        api.MapPut("/logs/{id:int}", (int id, FixLogReq r, Ops ops) => ops.Run(() => ops.FixLog(id, r.From, r.To, r.Reason))).Need("shop.time");
+        api.MapGet("/logs", async (GaraDb db, DateOnly from, DateOnly to, int? userId, bool? auto, int? page, int? size) => await db.Logs.Where(l => l.StartedAt >= from.Start() && l.StartedAt < to.AddDays(1).Start() && (userId == null || l.UserId == userId) && (auto != true || l.Auto)).OrderByDescending(l => l.StartedAt).Select(l => new { l.Id, User = l.User!.FullName, l.Step!.JobId, l.Step.Job!.Code, l.Step.Job.Vehicle!.Plate, l.Step.Job.Vehicle.Kind, Step = l.Step.Name, l.Step.Minutes, l.StartedAt, l.EndedAt, Real = l.Minutes, l.Reason, l.Rework, l.Auto }).Paged(page ?? 1, size)).Need("shop.logs");
 
         // ---------- Chấm công ----------
-        api.MapPost("/my/in", (Ops ops) => ops.Run(async () => { await ops.Present(); })).Allow(Role.Technician);
-        api.MapPost("/my/out", (Ops ops) => ops.Run(ops.Leave)).Allow(Role.Technician);
-        api.MapGet("/attendance", async (GaraDb db, DateOnly from, DateOnly to) => await db.Attendances.Where(a => a.Date >= from && a.Date <= to).OrderByDescending(a => a.Date).ThenBy(a => a.User!.FullName).Select(a => new { a.Id, a.UserId, User = a.User!.FullName, a.Date, a.InAt, a.OutAt, a.Minutes, a.Auto }).ToListAsync()).Allow([.. Lead, Role.Accountant]);
+        api.MapPost("/my/in", (Ops ops) => ops.Run(async () => { await ops.Present(); })).Need("work.clock");
+        api.MapPost("/my/out", (Ops ops) => ops.Run(ops.Leave)).Need("work.clock");
+        api.MapGet("/attendance", async (GaraDb db, DateOnly from, DateOnly to) => await db.Attendances.Where(a => a.Date >= from && a.Date <= to).OrderByDescending(a => a.Date).ThenBy(a => a.User!.FullName).Select(a => new { a.Id, a.UserId, User = a.User!.FullName, a.Date, a.InAt, a.OutAt, a.Minutes, a.Auto }).ToListAsync()).Need("shop.logs");
         api.MapPost("/attendance", (FixAttendanceReq r, Ops ops) => ops.Run(async () =>
         {
             var month = new DateOnly(r.Date.Year, r.Date.Month, 1);
@@ -139,13 +139,13 @@ public static class Shop
             var (i, o) = (r.Date.At(r.In), r.Date.At(r.Out));
             ops.Db.Attendances.Add(new Attendance { UserId = r.UserId, Date = r.Date, InAt = i, OutAt = o, Minutes = WorkTime.Logged(await ops.Branch(), i, o) });
             ops.Log("Sửa chấm công", $"{(await ops.Db.Users.FindAsync(r.UserId))?.FullName}, {r.Date:dd/MM}: {r.In:HH\\:mm} đến {r.Out:HH\\:mm}");
-        })).Allow(Lead);
+        })).Need("shop.time");
 
         api.MapGet("/dashboard", async (GaraDb db, Ops ops) =>
         {
             var b = await ops.Branch();
             var jobs = await Active(db);
-            var money = ops.Me.Is(Role.Manager, Role.Accountant, Role.Cashier);
+            var money = ops.Me.Can("data.revenue");
             var risk = jobs.Select(j => (Job: j, Forecast(b, j).Risk)).ToList();
             var start = Clock.Today.Start();
             var steps = jobs.SelectMany(j => j.Lines.Where(l => l.State == LineState.Approved).SelectMany(l => l.Steps)).ToList();
@@ -165,6 +165,6 @@ public static class Shop
                     lowStock = await db.Balances.CountAsync(x => x.Warehouse!.BranchId == db.At && x.Item!.IsActive && x.Qty < x.Item.MinQty), feedbacks = await db.Feedbacks.CountAsync(f => f.Reply == "" && f.Score <= 3)
                 }
             };
-        }).Allow(Role.Manager, Role.Foreman, Role.Advisor, Role.Cashier, Role.Accountant, Role.Storekeeper);
+        }).Need("dashboard.view");
     }
 }
