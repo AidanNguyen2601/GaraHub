@@ -13,7 +13,7 @@ export function StepDrawer({ jobId, stepId, onClose }: { jobId: number; stepId: 
   return <Drawer open size={560} onClose={onClose} title={job.data ? <>{job.data.lines.flatMap((l: any) => l.steps).find((x: any) => x.id === stepId)?.name} <small><Link to={`/lenh/${jobId}`}>{job.data.code}</Link></small></> : 'Công đoạn'}><Load q={job}>{j => { const x = j.lines.flatMap((l: any) => l.steps.map((v: any) => ({ ...v, line: l.name }))).find((v: any) => v.id === stepId); return x ? <Body key={x.id} j={j} x={x} /> : <p>Công đoạn không còn trong lệnh.</p> }}</Load></Drawer>
 }
 function Body({ j, x }: { j: any; x: any }) {
-  const s = useSession(), lead = s.is('Manager', 'Foreman'), { send, busy } = useSend(), live = j.status === 'Working' || j.status === 'Checking', [fix, setFix] = useState<any>(null)
+  const s = useSession(), lead = s.can('shop.time'), { send, busy } = useSend(), live = j.status === 'Working' || j.status === 'Checking', [fix, setFix] = useState<any>(null)
   return <><Space wrap style={{ marginBottom: 12 }}><Tag v={x.status} m={stepStatus} />{x.reason && <Tag v="Paused" m={{ Paused: pauseReason[x.reason] }} />}{x.redo > 0 && <Tag v="x" c="red" m={{ x: `Làm lại lần ${x.redo}` }} />}</Space>
     {x.redoNote && <Alert type="warning" title={`Cần làm lại: ${x.redoNote}`} style={{ marginBottom: 12 }} />}
     <Facts list={[['Hạng mục', x.line], ['Tổ', trade[x.trade]], ['Định mức', mins(x.minutes)], ['Đã làm', <span className={x.real > x.minutes ? 'red' : ''}>{mins(x.real)}</span>], ['Khoang', x.bay], ['Dự kiến làm lúc', when(x.plannedAt)], ['Tiền khoán', x.pieceRate ? money(x.pieceRate) + ' đ' : ''], ['Người kiểm tra', x.checkedBy], ['Ghi chú của thợ', x.note]]} />

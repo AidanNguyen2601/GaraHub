@@ -58,6 +58,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
             var user = int.TryParse(who.FindFirst("uid")?.Value, out var id) ? await db.Users.FindAsync(id) : null;
             if (user is null || !user.IsActive || user.Stamp.ToString() != who.FindFirst("stamp")?.Value || user.Role.ToString() != who.FindFirst("role")?.Value) { ctx.Fail("expired"); return; }
             me.User = user;
+            me.Perms = Me.Resolve(user, (await db.PermGroups.AsNoTracking().Where(g => user.GroupIds.Contains(g.Id)).Select(g => g.Grants).ToListAsync()).SelectMany(x => x));
             var asked = int.TryParse(ctx.HttpContext.Request.Headers["X-Branch"], out var p) ? p : 0;
             var allowed = await db.Branches.Where(x => user.Role == Role.Admin || x.IsActive && user.BranchIds.Contains(x.Id)).OrderBy(x => x.Id).Select(x => x.Id).ToListAsync();
             // Đọc thì về chi nhánh của mình; ghi thì từ chối, để không ghi nhầm chi nhánh.
@@ -67,6 +68,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
 });
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PermHandler>();
 builder.Services.AddHealthChecks();
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 
@@ -112,6 +114,7 @@ Billing.Map(api);
 Pay.Map(api);
 Stock.Map(api);
 Reports.Map(api);
+Dynamic.Map(api);
 Files.Map(api);
 app.MapHealthChecks("/health").AllowAnonymous();
 app.Map("/api/{**rest}", () => Results.NotFound(new { message = "Không tìm thấy." })).AllowAnonymous();

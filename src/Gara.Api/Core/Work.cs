@@ -94,7 +94,7 @@ public partial class Ops
         var (j, s) = await StepOf(stepId);
         Alive(j);
         AppError.If(s.Status is not (StepStatus.Working or StepStatus.Paused), s.Status == StepStatus.Waiting ? "Bấm bắt đầu trước khi báo xong." : "Công đoạn đã báo xong.");
-        AppError.If(!me.Lead && s.Workers.All(w => w.UserId != me.User.Id), "Công đoạn được giao cho thợ khác.");
+        AppError.If(!me.Can("shop.anystep") && s.Workers.All(w => w.UserId != me.User.Id), "Công đoạn được giao cho thợ khác.");
         AppError.If(s.NeedsPhoto && !await db.Files.AnyAsync(f => f.Owner == "step:" + s.Id), "Công đoạn này cần ảnh trước khi báo xong.");
         foreach (var l in s.Logs.Where(l => l.EndedAt is null)) await Stop(l, PauseReason.Done);
         (s.Status, s.Reason, s.DoneAt) = (s.NeedsCheck ? StepStatus.Check : StepStatus.Done, null, Clock.UtcNow);

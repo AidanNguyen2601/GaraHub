@@ -45,7 +45,17 @@ class Api extends ChangeNotifier {
   Json get branch => branches.firstWhere((p) => p['id'] == branchId, orElse: () => <String, dynamic>{});
 
   String get role => user?['role'] ?? '';
-  bool can(List<String> roles) => role == 'Admin' || roles.contains(role);
+  /// Quyền máy chủ trả về ở /auth/me; null khi máy chủ là bản cũ chưa có phân quyền theo nhóm.
+  Set<String>? perms;
+
+  /// Có ít nhất một trong các quyền ("tính năng.thao tác"). Quản trị chuỗi luôn có.
+  /// Máy chủ bản cũ không gửi quyền: dùng vai trò như trước qua [legacy].
+  bool may(List<String> any, {List<String> legacy = const []}) {
+    if (role == 'Admin') return true;
+    final p = perms;
+    if (p == null) return legacy.contains(role);
+    return any.isEmpty || any.any(p.contains);
+  }
 
   Future<void> start() async {
     try {
@@ -116,6 +126,7 @@ class Api extends ChangeNotifier {
       branches = r['branches'];
       branchId = r['branchId'];
       user = r['user'];
+      perms = r['perms'] is List ? {for (final x in r['perms'] as List) '$x'} : null;
     }
     notifyListeners();
   }
@@ -123,6 +134,7 @@ class Api extends ChangeNotifier {
   Future<void> logout() async {
     token = null;
     user = null;
+    perms = null;
     me = null;
     notifyListeners();
     await _storage.delete(key: 'token');

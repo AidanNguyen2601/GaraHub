@@ -110,6 +110,27 @@ void main() {
     expect(destinations(Api(client: server(''))..owner = true).length, 3);
   });
 
+  test('thanh dưới theo quyền: mặc định như cũ, cấp thêm thì hiện, bỏ quyền thì ẩn', () {
+    List<String> tabs(String role, Set<String>? perms) => destinations(Api(client: server(role))
+          ..user = {'role': role}
+          ..perms = perms)
+        .map((d) => d.name)
+        .toList();
+    const advisor = {'dashboard.view', 'shop.crew', 'jobs.add', 'jobs.edit', 'customers.view', 'asks.reply', 'data.price'};
+    // Quyền mặc định cho kết quả giống hệt máy chủ cũ (theo vai trò).
+    expect(tabs('Advisor', advisor), tabs('Advisor', null));
+    expect(tabs('Advisor', advisor), ['Xưởng', 'Nhận xe', 'Lịch hẹn', 'Thợ báo']);
+    expect(tabs('Technician', {'work.clock', 'work.finish'}), ['Của tôi', 'Có thể nhận', 'Công của tôi']);
+    // Bỏ quyền nhận xe: mất mục Nhận xe.
+    expect(tabs('Advisor', advisor.difference({'jobs.add'})), isNot(contains('Nhận xe')));
+    // Cấp thêm cho thợ quyền kiểm tra cuối: có mục Kiểm tra, không có Xưởng.
+    expect(tabs('Technician', {'work.clock', 'shop.check'}), ['Của tôi', 'Có thể nhận', 'Công của tôi', 'Kiểm tra']);
+    // Thu ngân được cấp xuất kho.
+    expect(tabs('Cashier', {'dashboard.view', 'customers.view', 'issue.do'}), ['Hôm nay', 'Xưởng', 'Xuất kho']);
+    // Quản trị chuỗi luôn đủ quyền.
+    expect(tabs('Admin', {}), ['Hôm nay', 'Xưởng', 'Kiểm tra', 'Thợ báo', 'Doanh thu']);
+  });
+
   testWidgets('thợ đăng nhập, thấy đồng hồ chạy, tạm dừng có lý do, gửi kèm chi nhánh', (tester) async {
     await open(tester, 'Technician');
     await tester.enterText(find.byKey(const Key('a')), 'tho1');

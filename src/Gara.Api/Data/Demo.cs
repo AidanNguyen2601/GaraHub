@@ -23,7 +23,7 @@ public class Demo(GaraDb db, ILogger log)
     /// <summary>Làm một việc bằng tài khoản và tại thời điểm cho trước.</summary>
     private async Task At(DateTimeOffset t, string user, Func<Task> act)
     {
-        _me.User = _u[user];
+        _me.User = _u[user]; _me.Perms = Me.Resolve(_me.User, Perms.Of(_me.User.Role));
         Clock.Freeze(t);
         await _ops.Run(act);
     }

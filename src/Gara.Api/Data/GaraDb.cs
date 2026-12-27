@@ -13,6 +13,9 @@ public class GaraDb(DbContextOptions<GaraDb> options) : DbContext(options)
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<TaxRate> TaxRates => Set<TaxRate>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<PermGroup> PermGroups => Set<PermGroup>();
+    public DbSet<Dataset> Datasets => Set<Dataset>();
+    public DbSet<Dashboard> Dashboards => Set<Dashboard>();
     public DbSet<AuditLog> Audit => Set<AuditLog>();
     public DbSet<Sequence> Sequences => Set<Sequence>();
     public DbSet<StoredFile> Files => Set<StoredFile>();
@@ -65,7 +68,10 @@ public class GaraDb(DbContextOptions<GaraDb> options) : DbContext(options)
         b.Entity<Branch>().HasIndex(x => x.Code).IsUnique();
         Long<Branch>(2000, "Intro"); Long<AuditLog>(500, "Detail"); Long<Operation>(1000, "Description"); Long<Job>(2000, "Symptoms", "Belongings", "Condition", "Note", "CheckNote"); Long<Step>(1000, "Note", "RedoNote"); Long<Feedback>(1000, "Comment", "Reply"); Long<Ask>(1000, "Text", "Reply"); Long<Appointment>(1000, "Want"); Long<Customer>(1000, "Note"); Long<Vehicle>(1000, "Note");
         b.Entity<TaxRate>().HasIndex(x => x.From).IsUnique();
-        b.Entity<User>().HasIndex(x => x.UserName).IsUnique();
+        b.Entity<User>(e => { e.HasIndex(x => x.UserName).IsUnique(); e.Property(x => x.Prefs).HasColumnType("jsonb"); });
+        b.Entity<PermGroup>(e => { e.HasIndex(x => x.Name).IsUnique(); e.HasIndex(x => x.System).IsUnique(); });
+        b.Entity<Dataset>(e => { e.HasIndex(x => x.Name).IsUnique(); e.Property(x => x.Sql).HasMaxLength(20_000); e.Property(x => x.Note).HasMaxLength(1000); foreach (var p in new[] { "Params", "Columns", "Chart" }) e.Property(p).HasColumnType("jsonb"); });
+        b.Entity<Dashboard>(e => { e.HasIndex(x => x.UserId); e.Property(x => x.Widgets).HasColumnType("jsonb"); });
         b.Entity<AuditLog>().HasIndex(x => new { x.BranchId, x.At });
         b.Entity<StoredFile>().HasIndex(x => x.Owner);
         b.Entity<Partner>().HasIndex(x => x.Code).IsUnique();

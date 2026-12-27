@@ -42,7 +42,12 @@ Mật khẩu nằm trong `.env`: `ADMIN_PASSWORD` cho `admin`, `DEMO_PASSWORD` c
 - `src/Gara.Api`: máy chủ. `Core` là nghiệp vụ (`Jobs` lệnh và tiền, `Work` bấm giờ và công thợ, `Stock` kho), `Modules` là API.
 - `web`: web quản lý (`src/admin`) và trang chủ xe (`src/site`).
 - `mobile`: app Flutter.
-- `docs`: kế hoạch và thiết kế.
+- `docs`: kế hoạch, thiết kế, [kịch bản nghiệp vụ](docs/KICH-BAN-NGHIEP-VU.md), [hướng dẫn sử dụng](docs/HUONG-DAN-SU-DUNG.md).
+
+## Phân quyền, báo cáo động, dashboard
+- Quyền theo nhóm quyền (tính năng × thao tác), cộng hoặc bỏ riêng từng người, vùng dữ liệu theo chi nhánh và phạm vi lệnh. Lần chạy đầu sau khi cập nhật, mỗi vai trò có một nhóm tạo sẵn với quyền như cũ. Sửa ở Quản lý, Phân quyền.
+- Báo cáo động chạy câu SELECT của PostgreSQL dưới vai trò CSDL chỉ đọc `gara_report`, do hệ thống tự tạo khi khởi động. Tài khoản CSDL cần quyền tạo vai trò (mặc định trong Docker đã có); thiếu quyền thì báo cáo động tắt, phần còn lại vẫn chạy.
+- Giao diện (vị trí menu, màu, font, chế độ tối), cột bảng, số dòng mỗi trang lưu theo tài khoản.
 
 ## Ví PayHub
 Chủ xe bấm "Trả bằng ví PayHub" ở trang theo dõi khi xe đã sửa xong. Hệ thống lập phiếu thu loại ví điện tử. App chủ xe chưa có nút này, dùng trang web. Khoản không ghi nhận được (đơn đã hủy, đã trả đủ) được hoàn tự động về ví của khách. Nhân viên hoàn tiền hoặc hủy phiếu ở đây thì cần hoàn riêng trên cổng shop của PayHub.

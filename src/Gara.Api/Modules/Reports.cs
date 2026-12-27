@@ -10,7 +10,7 @@ public static class Reports
 
     public static void Map(RouteGroupBuilder api)
     {
-        var g = api.MapGroup("/reports").Allow(Role.Manager, Role.Accountant);
+        var g = api.MapGroup("/reports").Need("reports.view");
         // Doanh thu trước thuế, giá vốn phụ tùng, công thợ biến đổi của các xe đã giao trong kỳ.
         g.MapGet("/revenue", async (DateOnly from, DateOnly to, GaraDb db) =>
         {

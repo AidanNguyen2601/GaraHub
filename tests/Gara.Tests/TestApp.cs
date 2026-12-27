@@ -46,6 +46,7 @@ public class App : WebApplicationFactory<Program>, IAsyncLifetime
         using var s = Services.CreateScope();
         var (db, me, ops) = (s.ServiceProvider.GetRequiredService<GaraDb>(), s.ServiceProvider.GetRequiredService<Me>(), s.ServiceProvider.GetRequiredService<Ops>());
         me.User = await db.Users.FirstAsync(u => u.UserName == user);
+        me.Perms = Me.Resolve(me.User, (await db.PermGroups.Where(g => me.User.GroupIds.Contains(g.Id)).Select(g => g.Grants).ToListAsync()).SelectMany(x => x));
         db.At = branch;
         Clock.Freeze(at);
         try { return await ops.Run(() => act(ops, db)); } finally { Clock.Freeze(null); }

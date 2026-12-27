@@ -11,7 +11,7 @@ public static class Crud
     /// Thêm và sửa một danh mục: POST để thêm, PUT /{id} để sửa. Chỉ chép các cột đơn; cột ẩn khỏi JSON và chi nhánh giữ nguyên.
     /// check: kiểm dữ liệu gửi lên; after: chép danh sách con (gửi lên, bản ghi thật).
     /// </summary>
-    public static void Editable<T>(this RouteGroupBuilder g, string path, string label, Func<T, Ops, Task>? check = null, Action<T, T>? after = null, string[]? keep = null, params Role[] roles) where T : Entity, new()
+    public static void Editable<T>(this RouteGroupBuilder g, string path, string label, Func<T, Ops, Task>? check = null, Action<T, T>? after = null, string[]? keep = null, string need = "branches.edit") where T : Entity, new()
     {
         async Task<object> Save(int id, T dto, Ops ops) => await ops.Run(async () =>
         {
@@ -33,8 +33,8 @@ public static class Crud
             ops.Log((id == 0 ? "Thêm " : "Sửa ") + label.ToLower(), $"{typeof(T).GetProperty("Name")?.GetValue(e) ?? typeof(T).GetProperty("Code")?.GetValue(e) ?? e.Id}");
             return new { e.Id };
         });
-        g.MapPost(path, (T dto, Ops ops) => Save(0, dto, ops)).Allow(roles);
-        g.MapPut(path + "/{id:int}", (int id, T dto, Ops ops) => Save(id, dto, ops)).Allow(roles);
+        g.MapPost(path, (T dto, Ops ops) => Save(0, dto, ops)).Need(need);
+        g.MapPut(path + "/{id:int}", (int id, T dto, Ops ops) => Save(id, dto, ops)).Need(need);
     }
     private static async Task<T?> Load<T>(GaraDb db, int id) where T : Entity
     {
@@ -42,11 +42,11 @@ public static class Crud
         foreach (var n in db.Model.FindEntityType(typeof(T))!.GetNavigations().Where(n => n.IsCollection && n.Name is "Steps" or "Parts")) q = q.Include(n.Name);
         return await q.FirstOrDefaultAsync(x => x.Id == id);
     }
-    public static void Remove<T>(this RouteGroupBuilder g, string path, string label, params Role[] roles) where T : Entity =>
+    public static void Remove<T>(this RouteGroupBuilder g, string path, string label, string need) where T : Entity =>
         g.MapDelete(path + "/{id:int}", (int id, Ops ops) => ops.Run(async () =>
         {
             var e = await ops.Db.Set<T>().FirstOrDefaultAsync(x => x.Id == id) ?? throw AppError.NotFound(label);
             ops.Db.Remove(e);
             ops.Log("Xóa " + label.ToLower(), $"{typeof(T).GetProperty("Name")?.GetValue(e) ?? id}");
-        })).Allow(roles);
+        })).Need(need);
 }

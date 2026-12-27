@@ -11,7 +11,23 @@ import 'work.dart';
 
 typedef Dest = ({String name, IconData icon, Widget page});
 
-/// Các mục ở thanh dưới theo vai trò; mỗi người chỉ thấy việc của mình.
+/// Quyền mặc định của từng vai trò (chỉ các quyền dùng cho thanh dưới), khớp Core/Perms.cs ở máy chủ.
+/// Mục ngoài danh sách ưu tiên của vai trò chỉ hiện khi quyền đó được cấp thêm, để mặc định app giữ như cũ.
+const _roleDefaults = <String, Set<String>>{
+  'Technician': {'work.clock'},
+  'Foreman': {'dashboard.view', 'shop.assign', 'shop.check', 'shop.crew', 'jobs.add', 'customers.view', 'asks.reply'},
+  'Advisor': {'dashboard.view', 'shop.crew', 'jobs.add', 'customers.view', 'asks.reply'},
+  'Storekeeper': {'dashboard.view', 'issue.do', 'asks.reply'},
+  'Manager': {'dashboard.view', 'shop.assign', 'shop.check', 'shop.crew', 'jobs.add', 'customers.view', 'issue.do', 'asks.reply', 'reports.view'},
+  'Cashier': {'dashboard.view', 'customers.view'},
+  'Accountant': {'dashboard.view', 'customers.view', 'reports.view'},
+};
+
+/// Một mục thanh dưới: quyền cần (có một trong các quyền; rỗng là ai cũng vào) và vai trò được vào khi máy chủ là bản cũ.
+typedef _Tab = ({Dest dest, List<String> perms, List<String> legacy});
+
+/// Các mục ở thanh dưới theo quyền. Thứ tự ưu tiên theo vai trò để mỗi người thấy việc chính của mình trước;
+/// quyền được cấp thêm thì mục tương ứng nối vào sau. Thanh dưới chứa tối đa 5 mục.
 List<Dest> destinations(Api api) {
   if (api.owner) {
     return const [
@@ -20,20 +36,38 @@ List<Dest> destinations(Api api) {
       (name: 'Đặt lịch', icon: Icons.event_outlined, page: OwnerBookPage()),
     ];
   }
-  const Dest board = (name: 'Xưởng', icon: Icons.car_repair, page: BoardPage());
-  const Dest today = (name: 'Hôm nay', icon: Icons.today_outlined, page: TodayPage());
-  const Dest asks = (name: 'Thợ báo', icon: Icons.notifications_none, page: AsksPage());
-  const Dest check = (name: 'Kiểm tra', icon: Icons.fact_check_outlined, page: CheckPage());
-  const Dest money = (name: 'Doanh thu', icon: Icons.bar_chart, page: RevenuePage());
-  return switch (api.role) {
-    'Technician' => const [(name: 'Của tôi', icon: Icons.build_outlined, page: WorkPage()), (name: 'Có thể nhận', icon: Icons.playlist_add, page: WorkPage(open: true)), (name: 'Công của tôi', icon: Icons.payments_outlined, page: PayPage())],
-    'Foreman' => const [board, (name: 'Phân việc', icon: Icons.assignment_ind_outlined, page: FreePage()), check, (name: 'Thợ', icon: Icons.groups_outlined, page: CrewPage()), asks],
-    'Advisor' => const [board, (name: 'Nhận xe', icon: Icons.add_circle_outline, page: IntakePage()), (name: 'Lịch hẹn', icon: Icons.event_outlined, page: AppointmentsPage()), asks],
-    'Storekeeper' => const [(name: 'Xuất kho', icon: Icons.inventory_2_outlined, page: IssuePage()), asks],
-    'Manager' || 'Admin' => const [today, board, check, asks, money],
-    'Accountant' => const [today, board, money],
-    _ => const [today, board],
+  const all = <String, _Tab>{
+    'mine': (dest: (name: 'Của tôi', icon: Icons.build_outlined, page: WorkPage()), perms: ['work.clock'], legacy: ['Technician']),
+    'open': (dest: (name: 'Có thể nhận', icon: Icons.playlist_add, page: WorkPage(open: true)), perms: ['work.clock'], legacy: ['Technician']),
+    'pay': (dest: (name: 'Công của tôi', icon: Icons.payments_outlined, page: PayPage()), perms: ['work.clock'], legacy: ['Technician']),
+    'today': (dest: (name: 'Hôm nay', icon: Icons.today_outlined, page: TodayPage()), perms: ['dashboard.view'], legacy: ['Manager', 'Accountant', 'Cashier']),
+    'board': (dest: (name: 'Xưởng', icon: Icons.car_repair, page: BoardPage()), perms: [], legacy: ['Manager', 'Foreman', 'Advisor', 'Accountant', 'Cashier']),
+    'free': (dest: (name: 'Phân việc', icon: Icons.assignment_ind_outlined, page: FreePage()), perms: ['shop.assign'], legacy: ['Foreman']),
+    'check': (dest: (name: 'Kiểm tra', icon: Icons.fact_check_outlined, page: CheckPage()), perms: ['shop.check'], legacy: ['Manager', 'Foreman']),
+    'crew': (dest: (name: 'Thợ', icon: Icons.groups_outlined, page: CrewPage()), perms: ['shop.crew'], legacy: ['Foreman']),
+    'intake': (dest: (name: 'Nhận xe', icon: Icons.add_circle_outline, page: IntakePage()), perms: ['jobs.add'], legacy: ['Advisor']),
+    'appts': (dest: (name: 'Lịch hẹn', icon: Icons.event_outlined, page: AppointmentsPage()), perms: ['customers.view'], legacy: ['Advisor']),
+    'issue': (dest: (name: 'Xuất kho', icon: Icons.inventory_2_outlined, page: IssuePage()), perms: ['issue.do'], legacy: ['Storekeeper']),
+    'asks': (dest: (name: 'Thợ báo', icon: Icons.notifications_none, page: AsksPage()), perms: ['asks.reply'], legacy: ['Manager', 'Foreman', 'Advisor', 'Storekeeper']),
+    'money': (dest: (name: 'Doanh thu', icon: Icons.bar_chart, page: RevenuePage()), perms: ['reports.view'], legacy: ['Manager', 'Accountant']),
   };
+  final first = switch (api.role) {
+    'Technician' => ['mine', 'open', 'pay'],
+    'Foreman' => ['board', 'free', 'check', 'crew', 'asks'],
+    'Advisor' => ['board', 'intake', 'appts', 'asks'],
+    'Storekeeper' => ['issue', 'asks'],
+    'Manager' || 'Admin' => ['today', 'board', 'check', 'asks', 'money'],
+    'Accountant' => ['today', 'board', 'money'],
+    _ => ['today', 'board'],
+  };
+  final order = [...first, ...all.keys.where((k) => !first.contains(k))];
+  final base = _roleDefaults[api.role] ?? const <String>{};
+  bool extra(_Tab t) => api.perms != null && t.perms.isNotEmpty && t.perms.any((p) => !base.contains(p));
+  final list = [for (final k in order) if (api.may(all[k]!.perms, legacy: all[k]!.legacy) && (first.contains(k) || extra(all[k]!))) all[k]!.dest];
+  // Trùng trang (ba mục của thợ cùng quyền) vẫn giữ; bỏ mục trùng tên.
+  final seen = <String>{};
+  final out = [for (final d in list) if (seen.add(d.name)) d].take(5).toList();
+  return out.isEmpty ? [all['board']!.dest] : out;
 }
 
 class Shell extends StatefulWidget {

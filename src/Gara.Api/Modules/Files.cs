@@ -56,7 +56,7 @@ public static class Files
         {
             var f = await db.Files.FirstOrDefaultAsync(x => x.Id == id) ?? throw AppError.NotFound("Tệp");
             await Own(db, f.Owner);
-            if (!me.Lead && (f.UserId != me.Id || f.At < Clock.Today.Start())) throw AppError.Forbidden();
+            if (!me.Can("files.delete") && (f.UserId != me.Id || f.At < Clock.Today.Start())) throw AppError.Forbidden();
             db.Files.Remove(f);
             await db.SaveChangesAsync();
             File.Delete(PathOf(cfg, id));

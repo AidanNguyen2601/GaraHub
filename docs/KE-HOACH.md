@@ -44,7 +44,7 @@ Công ghi khi xe qua kiểm tra cuối. Làm lại có ghi giờ nhưng không t
 - Hạn mức nợ của công ty tính chung mọi chi nhánh.
 
 ## Kiến trúc
-ASP.NET Core 10 Web API, EF Core 10, PostgreSQL 18, React 19 với Ant Design 6, Flutter, Docker Compose. Mọi thao tác ghi đi qua `Ops.Run`: một giao dịch, khóa theo chi nhánh. Dữ liệu theo chi nhánh lọc tự động; khách, xe, bảng giá, phụ tùng, đối tác dùng chung toàn chuỗi.
+ASP.NET Core 10 Web API, EF Core 10, PostgreSQL 18, React 19 với Ant Design 6, Flutter, Docker Compose. Mọi thao tác ghi đi qua `Ops.Run`: một giao dịch, khóa theo chi nhánh. API kiểm tra quyền bằng `Need("tính năng.thao tác")`; danh mục quyền ở `Core/Perms.cs`. Dữ liệu theo chi nhánh lọc tự động; khách, xe, bảng giá, phụ tùng, đối tác dùng chung toàn chuỗi.
 
 ## Chưa nằm trong bản này
 Hóa đơn điện tử, cổng thanh toán thẻ và ví (hiện dùng mã VietQR, gara tự xác nhận tiền về), SMS, Zalo, thông báo đẩy, đọc máy chẩn đoán OBD, tra phụ tùng theo số khung, nối hệ thống của hãng bảo hiểm.

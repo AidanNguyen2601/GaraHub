@@ -63,7 +63,17 @@ public class User : Entity
     public bool MustChangePassword { get; set; }
     [JsonIgnore] public int FailedLogins { get; set; }
     [JsonIgnore] public DateTimeOffset? LockedUntil { get; set; }
+    /// <summary>Tùy chọn giao diện của người dùng (JSON): màu, font, vị trí menu, cột bảng, số dòng mỗi trang.</summary>
+    [JsonIgnore] public string Prefs { get; set; } = "{}";
+    /// <summary>Nhóm quyền được gán.</summary>
+    public List<int> GroupIds { get; set; } = [];
+    /// <summary>Quyền cộng thêm riêng cho người này, ngoài các nhóm.</summary>
+    public List<string> Grants { get; set; } = [];
+    /// <summary>Quyền bỏ riêng cho người này, dù nhóm có cho.</summary>
+    public List<string> Denies { get; set; } = [];
 }
+/// <summary>Nhóm quyền: tập quyền gán cho nhiều người dùng. Nhóm hệ thống tạo sẵn theo vai trò, sửa được nhưng không xóa được.</summary>
+public class PermGroup : Entity { public string Name { get; set; } = ""; public string Note { get; set; } = ""; public List<string> Grants { get; set; } = []; public Role? System { get; set; } [JsonIgnore] public List<string> Seen { get; set; } = []; }
 public class AuditLog : Owned { public int? UserId { get; set; } public User? User { get; set; } public DateTimeOffset At { get; set; } public string Action { get; set; } = ""; public string Detail { get; set; } = ""; }
 public class Sequence { public string Key { get; set; } = ""; public int Value { get; set; } }
 public class StoredFile { public Guid Id { get; set; } public string Owner { get; set; } = ""; public string Name { get; set; } = ""; public string ContentType { get; set; } = ""; public long Size { get; set; } public DateTimeOffset At { get; set; } public int? UserId { get; set; } }
@@ -361,3 +371,33 @@ public class StockMove : Entity { public int WarehouseId { get; set; } public Wa
 public enum PurchaseStatus { Pending, Approved, Received, Closed, Cancelled }
 public class Purchase : Owned { public string Code { get; set; } = ""; public int SupplierId { get; set; } public Partner? Supplier { get; set; } public int WarehouseId { get; set; } public Warehouse? Warehouse { get; set; } public DateOnly Date { get; set; } public DateOnly? Expected { get; set; } public PurchaseStatus Status { get; set; } public string Note { get; set; } = ""; public int? UserId { get; set; } public User? User { get; set; } public string ApprovedBy { get; set; } = ""; public List<PurchaseLine> Lines { get; set; } = []; }
 public class PurchaseLine : Entity { [JsonIgnore] public int PurchaseId { get; set; } public int ItemId { get; set; } public StockItem? Item { get; set; } public decimal Qty { get; set; } public decimal Price { get; set; } public decimal Received { get; set; } }
+
+// ---------- Báo cáo động, dashboard ----------
+/// <summary>Dataset của báo cáo động: một câu SELECT (SQL của PostgreSQL) với tham số, cách hiển thị cột và biểu đồ.</summary>
+public class Dataset : Entity
+{
+    public string Name { get; set; } = "";
+    public string Folder { get; set; } = "";
+    public string Note { get; set; } = "";
+    public string Sql { get; set; } = "";
+    /// <summary>JSON: [{name, label, type: date|text|number, def}]</summary>
+    public string Params { get; set; } = "[]";
+    /// <summary>JSON: [{key, label, format: text|number|money|date|datetime|percent, hidden}]</summary>
+    public string Columns { get; set; } = "[]";
+    /// <summary>JSON: {type: none|bar|line|pie|number, x, y: []}</summary>
+    public string Chart { get; set; } = "{}";
+    /// <summary>Nhóm quyền được xem; rỗng là ai có quyền xem báo cáo động cũng xem được.</summary>
+    public List<int> GroupIds { get; set; } = [];
+    public DateTimeOffset UpdatedAt { get; set; }
+    public string UpdatedBy { get; set; } = "";
+}
+/// <summary>Dashboard ghép từ các widget. UserId rỗng là dashboard dùng chung.</summary>
+public class Dashboard : Entity
+{
+    public string Name { get; set; } = "";
+    public int? UserId { get; set; }
+    /// <summary>JSON: [{id, type, title, w, h, config}]</summary>
+    public string Widgets { get; set; } = "[]";
+    public int SortOrder { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
