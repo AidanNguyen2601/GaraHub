@@ -83,6 +83,7 @@ public static class People
         {
             AppError.If(!await ops.Db.Vehicles.AnyAsync(v => v.Id == id), "Xe không tồn tại.");
             ops.Db.Calls.Add(new CareCall { VehicleId = id, At = Clock.UtcNow, UserId = ops.Me.Id, Result = r.Result.Need("kết quả gọi"), Again = r.Again });
+            ops.Log("Ghi cuộc gọi nhắc", $"{await ops.Db.Vehicles.Where(v => v.Id == id).Select(v => v.Plate).FirstAsync()}: {r.Result}");
         })).Need("customers.edit");
 
         g.MapGet("/appointments", async (GaraDb db, DateOnly from, DateOnly to) => await db.Appointments.Where(a => a.At >= from.Start() && a.At < to.AddDays(1).Start()).OrderBy(a => a.At).ToListAsync());
@@ -92,10 +93,11 @@ public static class People
             var a = await ops.Db.Appointments.FirstOrDefaultAsync(x => x.Id == id) ?? throw AppError.NotFound("Lịch hẹn");
             AppError.If(a.Status != AppointmentStatus.Booked || status is AppointmentStatus.Booked or AppointmentStatus.Arrived, "Lịch hẹn đã kết thúc.");
             a.Status = status;
+            ops.Log(status == AppointmentStatus.NoShow ? "Lịch hẹn: khách không đến" : "Hủy lịch hẹn", $"{a.Code}: {a.Name}, {a.Plate}");
         })).Need("appointments.edit");
 
         g.MapGet("/feedbacks", async (GaraDb db, int? page, int? size) => await db.Feedbacks.OrderByDescending(f => f.Id).Select(f => new { f.Id, f.JobId, f.Job!.Code, f.Job.Vehicle!.Plate, Customer = f.Job.Customer!.Name, f.Score, f.Comment, f.Reply, f.At }).Paged(page ?? 1, size));
-        g.MapPost("/feedbacks/{id:int}/reply", (int id, ReasonReq r, Ops ops) => ops.Run(async () => { var f = await ops.Db.Feedbacks.FirstOrDefaultAsync(x => x.Id == id) ?? throw AppError.NotFound("Đánh giá"); f.Reply = r.Reason.Need("nội dung trả lời", 1000); })).Need("feedbacks.reply");
+        g.MapPost("/feedbacks/{id:int}/reply", (int id, ReasonReq r, Ops ops) => ops.Run(async () => { var f = await ops.Db.Feedbacks.FirstOrDefaultAsync(x => x.Id == id) ?? throw AppError.NotFound("Đánh giá"); f.Reply = r.Reason.Need("nội dung trả lời", 1000); ops.Log("Trả lời đánh giá", $"{await ops.Db.Jobs.Where(j => j.Id == f.JobId).Select(j => j.Code).FirstAsync()}: {f.Score} sao. {f.Reply}"); })).Need("feedbacks.reply");
     }
 
     /// <summary>Hồ sơ xe: mọi lần sửa ở mọi chi nhánh và các hạng mục còn bảo hành.</summary>

@@ -465,4 +465,27 @@ public class GaraTests(App app) : IClassFixture<App>
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Contains("không cấp được", (await r.Content.ReadAsStringAsync()).ToLower());
     }
+
+    [Fact]
+    public async Task Thong_bao_loi_theo_ngon_ngu_va_nhat_ky_dang_nhap()
+    {
+        var web = app.CreateClient();
+        async Task<string> Login(string? lang)
+        {
+            using var m = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login") { Content = JsonContent.Create(new { userName = "covan3", password = "sai-mat-khau" }) };
+            if (lang is not null) m.Headers.AcceptLanguage.ParseAdd(lang);
+            return (await (await web.SendAsync(m)).Json()).GetProperty("message").GetString()!;
+        }
+        Assert.Equal("Sai tên đăng nhập hoặc mật khẩu.", await Login(null));
+        Assert.Equal("Wrong username or password.", await Login("en-US,en;q=0.9"));
+        // Mẫu có chỗ điền: tên trường cũng được dịch.
+        Assert.Equal("Please enter the group name.", I18n.En("Chưa nhập tên nhóm."));
+        Assert.Equal("Only 3 of Bugi left in stock.", I18n.En("Bugi chỉ còn 3 trong kho."));
+        Assert.Equal("Gara X does not take motorbikes.", I18n.En("Gara X không nhận xe máy."));
+        Assert.Equal("Câu chưa có bản dịch.", I18n.En("Câu chưa có bản dịch."));
+        // Đăng nhập sai được ghi vào nhật ký, kèm loại thao tác.
+        using var s = app.Services.CreateScope();
+        var db = s.ServiceProvider.GetRequiredService<GaraDb>();
+        Assert.True(await db.Audit.IgnoreQueryFilters().AnyAsync(a => a.Kind == "Login" && a.Ref == "covan3" && a.Action == "Đăng nhập sai mật khẩu"));
+    }
 }

@@ -29,19 +29,21 @@ public static class Users
 
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapPost("/auth/login", async (LoginReq r, GaraDb db, IConfiguration cfg) =>
+        api.MapPost("/auth/login", async (LoginReq r, GaraDb db, IConfiguration cfg, HttpContext http) =>
         {
             var name = (r.UserName ?? "").Trim().ToLowerInvariant();
             var u = await db.Users.FirstOrDefaultAsync(x => x.UserName == name);
-            if (u is { LockedUntil: { } until } && until > DateTimeOffset.UtcNow) throw new AppError("Tài khoản tạm khóa do nhập sai nhiều lần. Thử lại sau 15 phút.", 429);
+            var ip = Audits.IpOf(http);
+            if (u is { LockedUntil: { } until } && until > DateTimeOffset.UtcNow) { await Audits.Login(db, u, name, "Đăng nhập khi tài khoản đang tạm khóa", ip); throw new AppError("Tài khoản tạm khóa do nhập sai nhiều lần. Thử lại sau 15 phút.", 429); }
             if (u is null || !u.IsActive || !Passwords.Check(u, r.Password ?? ""))
             {
                 if (u is not null && ++u.FailedLogins >= 5) (u.LockedUntil, u.FailedLogins) = (DateTimeOffset.UtcNow.AddMinutes(15), 0);
                 await db.SaveChangesAsync();
+                await Audits.Login(db, u, name, u is null ? "Đăng nhập sai tên" : !u.IsActive ? "Đăng nhập tài khoản đã khóa" : u.LockedUntil is not null ? "Sai mật khẩu, tạm khóa 15 phút" : "Đăng nhập sai mật khẩu", ip);
                 throw new AppError("Sai tên đăng nhập hoặc mật khẩu.", 401);
             }
             (u.FailedLogins, u.LockedUntil) = (0, null);
-            await db.SaveChangesAsync();
+            await Audits.Login(db, u, name, "Đăng nhập", ip);
             return new { token = TokenOf(u, cfg), user = Profile(u) };
         }).AllowAnonymous().RequireRateLimiting("public");
         api.MapGet("/auth/me", async (Me me, GaraDb db) => new
@@ -65,6 +67,7 @@ public static class Users
             AppError.If(r.Current == r.New, "Mật khẩu mới phải khác mật khẩu cũ.");
             Passwords.Set(me.User, r.New ?? "");
             me.User.MustChangePassword = false;
+            await Audits.Login(db, me.User, me.User.UserName, "Đổi mật khẩu", me.Ip);
             await db.SaveChangesAsync();
             return new { token = TokenOf(me.User, cfg) };
         });
@@ -116,8 +119,9 @@ public static class Users
             var u = await ops.Db.Users.FindAsync(id) ?? throw AppError.NotFound("Người dùng");
             if (!Reach(me, u)) throw AppError.Forbidden();
             AppError.If(u.Id == me.Id && (!r.IsActive || r.Role != u.Role), "Không thể tự khóa hoặc tự đổi vai trò của mình.");
-            ops.Log("Sửa tài khoản", $"{u.UserName}: {u.Role} → {r.Role}, {(r.IsActive ? "hoạt động" : "khóa")}");
-            await Fill(me, u, r, ops.Db, u.Id == 0);
+            var old = Audits.Copy(u);
+            await Fill(me, u, r, ops.Db, false);
+            ops.Log("Sửa tài khoản", $"{u.UserName}: {u.FullName}", Audits.Diff(old, u), u.UserName);
         }));
         g.MapPost("/{id:int}/reset-password", (int id, Me me, Ops ops) => ops.Run(async () =>
         {
@@ -141,8 +145,10 @@ public static class Users
         async Task<object> SaveGroup(int id, GroupReq r, Ops ops)
         {
             var x = id == 0 ? ops.Db.PermGroups.Add(new PermGroup { Seen = [.. Perms.Keys.Order()] }).Entity : await ops.Db.PermGroups.FindAsync(id) ?? throw AppError.NotFound("Nhóm quyền");
+            var before = x.Grants.ToList();
             (x.Name, x.Note, x.Grants) = (r.Name.Need("tên nhóm", 100), r.Note.Cut(300), r.Grants?.Where(Perms.Keys.Contains).Distinct().Order().ToList() ?? []);
-            ops.Log(id == 0 ? "Thêm nhóm quyền" : "Sửa nhóm quyền", $"{x.Name}: {x.Grants.Count} quyền");
+            var (plus, minus) = (x.Grants.Except(before).ToList(), before.Except(x.Grants).ToList());
+            ops.Log(id == 0 ? "Thêm nhóm quyền" : "Sửa nhóm quyền", $"{x.Name}: {x.Grants.Count} quyền", string.Join("\n", new[] { plus.Count > 0 ? $"Thêm quyền: {string.Join(", ", plus)}" : "", minus.Count > 0 ? $"Bỏ quyền: {string.Join(", ", minus)}" : "" }.Where(s => s != "")), x.Name);
             await ops.Db.SaveChangesAsync();
             return new { x.Id };
         }

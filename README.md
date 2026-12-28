@@ -24,6 +24,8 @@ Mật khẩu nằm trong `.env`: `ADMIN_PASSWORD` cho `admin`, `DEMO_PASSWORD` c
 | Thợ | tho6, tho7, tho8 | Tân Bình (đồng, sơn) |
 | Thợ | tho9, tho10 | Biên Hòa (xe máy) |
 | Thủ kho, thu ngân, kế toán | kho, thungan, ketoan | Tất cả |
+| Cố vấn thực tập (chỉ thấy lệnh mình nhận) | covantap | Thủ Đức |
+| Kiểm soát nội bộ (chỉ xem, giao diện tiếng Anh) | kiemsoat | Tất cả |
 | Chủ xe | số điện thoại và mã khách (trang Khách và xe) | |
 
 ## App
@@ -49,6 +51,24 @@ Mật khẩu nằm trong `.env`: `ADMIN_PASSWORD` cho `admin`, `DEMO_PASSWORD` c
 - Báo cáo động chạy câu SELECT của PostgreSQL dưới vai trò CSDL chỉ đọc `gara_report`, do hệ thống tự tạo khi khởi động. Tài khoản CSDL cần quyền tạo vai trò (mặc định trong Docker đã có); thiếu quyền thì báo cáo động tắt, phần còn lại vẫn chạy.
 - Giao diện (vị trí menu, màu, font, chế độ tối), cột bảng, số dòng mỗi trang lưu theo tài khoản.
 
+
+## Dữ liệu mẫu
+Khi `DEMO_PASSWORD` có giá trị, lần tạo CSDL đầu tiên sẽ có dữ liệu cho mọi tính năng, để dễ hiểu nghiệp vụ:
+- **Sửa xe:** 21 ngày lệnh sửa chữa ở ba chi nhánh, đủ trạng thái (mới nhận, chờ duyệt, đang sửa, chờ kiểm tra, chờ giao, đã giao, đã hủy), xe bảo hiểm, xe công ty ghi nợ, phát sinh, làm lại.
+- **Tiền và công:** phiếu thu, đặt cọc, phiếu đã hủy, thu nợ công ty và bảo hiểm, thưởng phạt thợ.
+- **Kho:** nhập hàng, xuất cho lệnh, xuất dùng, hủy hàng, kiểm kê, đơn mua chờ duyệt.
+- **Khách:** lịch hẹn (sắp tới, khách không đến, đã hủy), gọi nhắc bảo dưỡng, đánh giá đã trả lời và chưa trả lời, yêu cầu của thợ (nhận, từ chối, đang chờ).
+- **Phân quyền:** ba nhóm mẫu (Cố vấn thực tập, Kiểm soát nội bộ, Trưởng xưởng). `tho1` được cấp thêm quyền kiểm tra cuối, `covan2` bị bỏ quyền hủy lệnh.
+- **Dashboard:** hai dashboard dùng chung (Điều hành xưởng, Doanh thu và tiền), dashboard riêng của `quanly` và `kho`.
+- **Giao diện riêng:** `ketoan` dùng nền tối, `quandoc` dùng menu trên, `kho` dùng menu dưới chữ to, `kiemsoat` dùng tiếng Anh.
+- **Nhật ký:** mọi thao tác trên, kèm lịch sử đăng nhập và vài lần đăng nhập sai.
+
+## Ngôn ngữ
+Web quản lý và trang chủ xe có tiếng Việt và tiếng Anh. Chọn ở menu tài khoản → Giao diện, ở màn hình đăng nhập, hoặc ở cuối trang chủ xe. Ngôn ngữ lưu theo tài khoản. Thông báo lỗi từ máy chủ cũng theo ngôn ngữ đã chọn.
+- Thêm câu mới trên web: viết `tl('Câu tiếng Việt')`, rồi thêm bản dịch vào `web/src/en.ts`.
+- Thêm thông báo lỗi mới ở máy chủ: thêm bản dịch vào `src/Gara.Api/Core/I18n.English.json`.
+- Câu chưa có bản dịch thì hiện tiếng Việt.
+- App Flutter chưa có tiếng Anh.
 ## Ví PayHub
 Chủ xe bấm "Trả bằng ví PayHub" ở trang theo dõi khi xe đã sửa xong. Hệ thống lập phiếu thu loại ví điện tử. App chủ xe chưa có nút này, dùng trang web. Khoản không ghi nhận được (đơn đã hủy, đã trả đủ) được hoàn tự động về ví của khách. Nhân viên hoàn tiền hoặc hủy phiếu ở đây thì cần hoàn riêng trên cổng shop của PayHub.
 

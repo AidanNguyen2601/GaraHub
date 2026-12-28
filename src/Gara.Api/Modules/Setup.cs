@@ -56,7 +56,21 @@ public static class Setup
             e.Steps.AddRange(dto.Steps.Select(s => new OperationStep { Seq = s.Seq, Name = s.Name, Trade = s.Trade, Minutes = s.Minutes, PieceRate = s.PieceRate, Parallel = s.Parallel, NeedsPhoto = s.NeedsPhoto, NeedsCheck = s.NeedsCheck }));
             e.Parts.AddRange(dto.Parts.Select(p => new OperationPart { ItemId = p.ItemId, Qty = p.Qty }));
         }, need: "operations.edit");
-        api.MapGet("/audit", async (GaraDb db, string? q, int? page, int? size) => await db.Audit.Where(a => q == null || q == "" || EF.Functions.ILike(a.Detail, "%" + q + "%") || EF.Functions.ILike(a.Action, "%" + q + "%")).OrderByDescending(a => a.Id).Select(a => new { a.Id, a.At, User = a.User!.FullName, a.Action, a.Detail }).Paged(page ?? 1, size)).Need("audit.view");
+        // Nhật ký thao tác: lọc theo ngày, người, nhóm, chi nhánh (all: mọi chi nhánh được vào), từ khóa.
+        api.MapGet("/audit", async (GaraDb db, Me me, DateOnly? from, DateOnly? to, int? userId, string? kind, string? q, string? branch, int? page, int? size) =>
+        {
+            var all = branch == "all";
+            var allowed = all ? await db.Branches.Where(b => me.User.Role == Role.Admin || me.User.BranchIds.Contains(b.Id)).Select(b => b.Id).ToListAsync() : [db.At];
+            var x = (all ? db.Audit.IgnoreQueryFilters() : db.Audit).Where(a => allowed.Contains(a.BranchId));
+            if (from is { } f) x = x.Where(a => a.At >= f.Start());
+            if (to is { } t) x = x.Where(a => a.At < t.AddDays(1).Start());
+            if (userId is { } u) x = x.Where(a => a.UserId == u);
+            if (!string.IsNullOrEmpty(kind)) x = x.Where(a => a.Kind == kind);
+            if (!string.IsNullOrWhiteSpace(q)) { var like = "%" + q.Trim() + "%"; x = x.Where(a => EF.Functions.ILike(a.Detail, like) || EF.Functions.ILike(a.Action, like) || EF.Functions.ILike(a.Ref, like) || EF.Functions.ILike(a.Changes, like) || EF.Functions.ILike(a.Ip, like)); }
+            return await x.OrderByDescending(a => a.Id).Select(a => new { a.Id, a.At, a.UserId, User = a.User!.FullName, UserName = a.User.UserName, Branch = a.Branch!.Name, a.Kind, a.Action, a.Ref, a.Detail, a.Changes, a.Ip }).Paged(page ?? 1, size);
+        }).Need("audit.view");
+        api.MapGet("/audit/kinds", () => Audits.Kinds.Select(k => new { k.Kind, k.Name })).Need("audit.view");
+        api.MapGet("/audit/users", async (GaraDb db) => await db.Users.Where(u => db.Audit.Any(a => a.UserId == u.Id)).OrderBy(u => u.FullName).Select(u => new { u.Id, u.FullName, u.UserName }).ToListAsync()).Need("audit.view");
     }
 }
 

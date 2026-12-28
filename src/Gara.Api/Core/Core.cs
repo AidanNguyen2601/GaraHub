@@ -55,6 +55,8 @@ public class Me
     public bool Is(params Role[] roles) => User.Id != 0 && (User.Role == Role.Admin || roles.Contains(User.Role));
     /// <summary>Quyền đã tính từ nhóm quyền, quyền thêm và quyền bỏ; nạp ở mỗi yêu cầu.</summary>
     public HashSet<string> Perms { get; set; } = [];
+    /// <summary>Địa chỉ máy gọi, ghi vào nhật ký.</summary>
+    public string Ip { get; set; } = "";
     public bool Can(string perm) => User.Id != 0 && User.IsActive && (User.Role == Role.Admin || Perms.Contains(perm));
     /// <summary>Tính quyền của một người: nhóm, cộng quyền thêm, trừ quyền bỏ.</summary>
     public static HashSet<string> Resolve(User u, IEnumerable<string> fromGroups) => u.Role == Role.Admin ? [.. Core.Perms.Keys] : [.. fromGroups.Concat(u.Grants).Except(u.Denies).Where(Core.Perms.Keys.Contains)];
@@ -81,7 +83,7 @@ public static class Errors
         catch (Exception ex) when (!http.Response.HasStarted && Map(ex) is { } e)
         {
             http.Response.StatusCode = e.Status;
-            await http.Response.WriteAsJsonAsync(new { message = e.Message });
+            await http.Response.WriteAsJsonAsync(new { message = I18n.WantsEnglish(http) ? I18n.En(e.Message) : e.Message });
         }
     }
     private static (int Status, string Message)? Map(Exception ex)

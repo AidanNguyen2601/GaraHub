@@ -121,6 +121,7 @@ public static class Shop
             AppError.If(a.Status != AskStatus.Open, "Yêu cầu đã xử lý.");
             if (!r.Accept) r.Reply.Need("lý do từ chối");
             (a.Status, a.Reply, a.DoneBy) = (r.Accept ? AskStatus.Done : AskStatus.Refused, r.Reply.Cut(1000), ops.Me.Name);
+            ops.Log(r.Accept ? "Nhận yêu cầu của thợ" : "Từ chối yêu cầu của thợ", $"{await ops.Db.Steps.Where(s => s.Id == a.StepId).Select(s => s.Job!.Code).FirstAsync()}: {a.Text.Cut(120)}{(r.Reply is { Length: > 0 } x ? $". {x}" : "")}");
         })).Need("asks.reply");
         api.MapPut("/logs/{id:int}", (int id, FixLogReq r, Ops ops) => ops.Run(() => ops.FixLog(id, r.From, r.To, r.Reason))).Need("shop.time");
         api.MapGet("/logs", async (GaraDb db, DateOnly from, DateOnly to, int? userId, bool? auto, int? page, int? size) => await db.Logs.Where(l => l.StartedAt >= from.Start() && l.StartedAt < to.AddDays(1).Start() && (userId == null || l.UserId == userId) && (auto != true || l.Auto)).OrderByDescending(l => l.StartedAt).Select(l => new { l.Id, User = l.User!.FullName, l.Step!.JobId, l.Step.Job!.Code, l.Step.Job.Vehicle!.Plate, l.Step.Job.Vehicle.Kind, Step = l.Step.Name, l.Step.Minutes, l.StartedAt, l.EndedAt, Real = l.Minutes, l.Reason, l.Rework, l.Auto }).Paged(page ?? 1, size)).Need("shop.logs");

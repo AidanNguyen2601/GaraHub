@@ -12,6 +12,12 @@ public static class Seed
         await Groups(db);
         await ReportDb.Prepare(db, log);
         await Samples.Run(db);
+        // Nhật ký từ bản cũ chưa có nhóm thao tác: suy từ tên thao tác.
+        foreach (var a in await db.Audit.IgnoreQueryFilters().Where(x => x.Kind == "").Select(x => x.Action).Distinct().ToListAsync())
+        {
+            var k = Audits.KindOf(a);
+            await db.Audit.IgnoreQueryFilters().Where(x => x.Kind == "" && x.Action == a).ExecuteUpdateAsync(s => s.SetProperty(x => x.Kind, k));
+        }
         if (await db.Users.AnyAsync()) return;
         var password = cfg["Seed:AdminPassword"];
         if (string.IsNullOrWhiteSpace(password)) { password = Passwords.Generate(); log.LogWarning("Mật khẩu admin được sinh tự động: {Password}", password); }

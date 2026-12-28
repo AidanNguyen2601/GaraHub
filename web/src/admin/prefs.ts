@@ -8,7 +8,7 @@ const local = (k: string): Bag => { try { return JSON.parse(store.get(k) ?? '{}'
 const LAST = 'gara.prefs.last'
 let key = LAST, bag: Bag = local(LAST)
 const subs = new Set<() => void>()
-let push: ((all: Bag) => void) | null = null, timer = 0
+let push: ((all: Bag) => unknown) | null = null, timer = 0
 const tell = () => subs.forEach(f => f())
 
 export const prefs = {
@@ -20,7 +20,7 @@ export const prefs = {
     if (push) { clearTimeout(timer); timer = window.setTimeout(() => push?.(bag), 800) }
   },
   /** Khi đăng nhập: bản trên máy chủ thắng; máy chủ chưa có thì gửi bản trong trình duyệt lên. */
-  load: (userId: number, server: Bag | null | undefined, send: (all: Bag) => void) => {
+  load: (userId: number, server: Bag | null | undefined, send: (all: Bag) => unknown) => {
     key = `gara.prefs.${userId}`; push = send
     const mine = local(key)
     bag = server && Object.keys(server).length ? { ...server } : mine
@@ -29,6 +29,8 @@ export const prefs = {
   },
   /** Khi đăng xuất: ngừng đồng bộ, chỉ giữ giao diện. */
   reset: () => { clearTimeout(timer); push = null; key = LAST; bag = local(LAST); tell() },
+  /** Gửi ngay lên máy chủ (trước khi tải lại trang). */
+  flush: async () => { clearTimeout(timer); await Promise.resolve(push?.(bag)) },
   sub: (f: () => void) => { subs.add(f); return () => { subs.delete(f) } },
 }
 

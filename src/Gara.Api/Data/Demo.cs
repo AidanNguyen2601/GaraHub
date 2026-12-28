@@ -4,7 +4,7 @@ using Gara.Api.Core;
 namespace Gara.Api.Data;
 
 /// <summary>Dữ liệu mẫu: ba chi nhánh với các xe sửa gần đây, tạo bằng đúng nghiệp vụ thật nên giờ công, kho, tiền khớp nhau.</summary>
-public class Demo(GaraDb db, ILogger log)
+public partial class Demo(GaraDb db, ILogger log)
 {
     private readonly Random _r = new(20262);
     private readonly Me _me = new();
@@ -66,6 +66,8 @@ public class Demo(GaraDb db, ILogger log)
         string[] leads = ["quandoc", "quandoc2", "quandoc3"], desks = ["covan", "covan2", "covan3"];
         U("quandoc", "Lê Quang Sơn", Role.Foreman, 0); U("quandoc2", "Hoàng Minh Đức", Role.Foreman, 1); U("quandoc3", "Bùi Văn Hải", Role.Foreman, 2);
         U("covan", "Ngô Hoài Trang", Role.Advisor, 0); U("covan2", "Đỗ Thị Yến", Role.Advisor, 1); U("covan3", "Lý Thanh Thảo", Role.Advisor, 2);
+        // Hai tài khoản minh họa phân quyền: cố vấn thực tập chỉ thấy lệnh mình nhận, kiểm soát nội bộ chỉ xem.
+        U("covantap", "Mai Gia Bảo", Role.Advisor, 0); U("kiemsoat", "Trịnh Hồng Nhung", Role.Accountant);
         void Tech(string n, string f, int at, PayScheme s, decimal salary, decimal hour, decimal pct, params Trade[] t) { var u = U(n, f, Role.Technician, at); (u.Scheme, u.BaseSalary, u.HourRate, u.Percent, u.Trades) = (s, salary, hour, pct, [.. t.Select(x => x.ToString())]); }
         Tech("tho1", "Nguyễn Văn Long", 0, PayScheme.Percent, 5_000_000, 0, 30, Trade.Mechanic, Trade.Electric); Tech("tho2", "Trần Quang Khoa", 0, PayScheme.Piece, 5_000_000, 0, 0, Trade.Mechanic, Trade.Tire);
         Tech("tho3", "Phạm Đức Nam", 0, PayScheme.Hours, 5_000_000, 90_000, 0, Trade.Electric, Trade.Mechanic); Tech("tho4", "Vũ Minh Tuấn", 0, PayScheme.Piece, 4_500_000, 0, 0, Trade.Tire, Trade.Care, Trade.Mechanic);
@@ -89,11 +91,13 @@ public class Demo(GaraDb db, ILogger log)
             await Prepare(i, supplier.Id, start);
             await Live(i, leads[i], desks[i], start, days, ins.Id, fleet.Id);
             await Finish(start, days);
+            await Extras(i, leads[i], desks[i], ins.Id, fleet.Id);
             log.LogInformation("Đã tạo dữ liệu mẫu cho {Name}", bs[i].Name);
         }
         Clock.Freeze(null);
         // Bật yêu cầu ảnh sau cùng, vì dữ liệu mẫu không có ảnh thật.
         await db.Set<OperationStep>().Where(s => s.Name == "Đánh bóng, nghiệm thu màu" || s.Name == "Chạy thử, đo lại độ dày").ExecuteUpdateAsync(s => s.SetProperty(x => x.NeedsPhoto, true));
+        await Showcase(bs);
     }
 
     private async Task Prepare(int i, int supplier, DateOnly start)
@@ -140,7 +144,7 @@ public class Demo(GaraDb db, ILogger log)
             {
                 if (arrive > _now) break;
                 db.ChangeTracker.Clear();
-                try { await Visit(arrive, i, lead, desk, techs, ops, store, last, insurer, fleet); }
+                try { await Visit(arrive, i, lead, i == 0 && Chance(0.2) ? "covantap" : desk, techs, ops, store, last, insurer, fleet); }
                 catch (AppError e) { log.LogDebug("Bỏ một lượt mẫu: {Message}", e.Message); }
             }
         }

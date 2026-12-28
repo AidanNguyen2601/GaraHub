@@ -162,6 +162,34 @@ QL, KT xem ở **Quản lý → Báo cáo chuẩn**. Danh sách báo cáo xem �
 
 ---
 
+### D6. Nhật ký thao tác
+- **Người xem:** QL, KT (*Nhật ký thao tác: xem*).
+- **Hệ thống tự ghi:**
+  - Mọi thao tác nghiệp vụ, kèm nhóm thao tác, mã đối tượng (mã lệnh, mã phiếu, tên đăng nhập) và IP.
+  - Đăng nhập thành công, sai tên, sai mật khẩu, bị khóa 15 phút, đổi mật khẩu.
+  - Khi sửa danh mục, tài khoản, nhóm quyền hay báo cáo động: ghi từng trường thay đổi, giá trị cũ → mới.
+- **Kịch bản kiểm soát:** lọc nhóm *Tài khoản, phân quyền* để xem ai đã cấp quyền gì cho ai. Lọc *Đăng nhập* để xem các lần đăng nhập sai bất thường, ví dụ tên `administrator` từ một IP lạ.
+
+### D7. Ngôn ngữ
+- Mỗi người chọn Tiếng Việt hoặc English ở Giao diện. Lựa chọn lưu theo tài khoản: đăng nhập máy khác vẫn đúng ngôn ngữ.
+- Thông báo lỗi từ máy chủ theo ngôn ngữ đã chọn, ví dụ "Wrong username or password.".
+- Dữ liệu người dùng nhập (tên khách, ghi chú, tên báo cáo) giữ nguyên như khi nhập.
+
+### D8. Dữ liệu mẫu để đào tạo
+Bật `DEMO_PASSWORD` khi tạo CSDL lần đầu. Đăng nhập lần lượt các tài khoản sau để thấy cùng dữ liệu dưới các góc nhìn khác nhau:
+
+| Tài khoản | Thấy gì |
+|---|---|
+| `quanly` | Đủ quyền quản lý, dashboard riêng "Của tôi" |
+| `covan` | Nhận xe, báo giá |
+| `covantap` | Cố vấn thực tập: chỉ thấy lệnh mình nhận, không hủy lệnh được |
+| `covan2` | Như cố vấn nhưng bị bỏ riêng quyền hủy lệnh |
+| `tho1` | Thợ được cấp thêm quyền kiểm tra cuối: app có thêm mục Kiểm tra |
+| `quandoc` | Nhóm Trưởng xưởng: thêm báo cáo, sửa dashboard dùng chung, giao diện menu trên |
+| `kiemsoat` | Chỉ xem mọi thứ, giao diện tiếng Anh |
+| `ketoan` | Nền tối, 100 dòng mỗi trang |
+| `kho` | Menu dưới, chữ to, dashboard kho riêng |
+
 ## E. Ma trận kiểm thử nhanh
 
 | # | Tình huống | Kết quả mong đợi |
@@ -178,3 +206,7 @@ QL, KT xem ở **Quản lý → Báo cáo chuẩn**. Danh sách báo cáo xem �
 | 10 | Ẩn, kéo đổi chỗ, đổi độ rộng cột | Giữ theo từng bảng; **Về mặc định** trả lại như cũ |
 | 11 | Ctrl + B; Alt + [ ; Alt + ] | Thu nhỏ hoặc mở rộng menu; thu gọn hoặc mở rộng mọi nhóm |
 | 12 | Cố vấn tạo dashboard dùng chung | Bị từ chối; dashboard riêng thì được |
+| 13 | Đăng nhập sai mật khẩu, rồi xem Nhật ký thao tác, nhóm Đăng nhập | Có dòng "Đăng nhập sai mật khẩu" kèm tên đăng nhập và IP |
+| 14 | Sửa giá một công việc, rồi xem nhật ký | Dòng "Sửa công việc"; bấm ⊕ thấy Price: cũ → mới |
+| 15 | Chọn English ở Giao diện, đăng nhập máy khác | Giao diện tiếng Anh; thông báo lỗi tiếng Anh |
+| 16 | Đăng nhập `covantap`, mở Lệnh sửa chữa | Chỉ thấy lệnh do `covantap` nhận |

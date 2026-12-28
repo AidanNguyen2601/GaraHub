@@ -19,6 +19,7 @@ public static class Crud
             if (check is not null) await check(dto, ops);
             // Các đối tượng con gửi kèm trong JSON không được ghi.
             var e = id == 0 ? new T() : await Load<T>(db, id) ?? throw AppError.NotFound(label);
+            var old = id == 0 ? null : Audits.Copy(e);
             var entry = db.Entry(e);
             foreach (var p in entry.Metadata.GetProperties())
             {
@@ -30,7 +31,8 @@ public static class Crud
             after?.Invoke(dto, e);
             if (id == 0) db.Add(e);
             await db.SaveChangesAsync();
-            ops.Log((id == 0 ? "Thêm " : "Sửa ") + label.ToLower(), $"{typeof(T).GetProperty("Name")?.GetValue(e) ?? typeof(T).GetProperty("Code")?.GetValue(e) ?? e.Id}");
+            var name = $"{typeof(T).GetProperty("Name")?.GetValue(e) ?? typeof(T).GetProperty("Code")?.GetValue(e) ?? e.Id}";
+            ops.Log((id == 0 ? "Thêm " : "Sửa ") + label.ToLower(), name, Audits.Diff(old, e), $"{typeof(T).GetProperty("Code")?.GetValue(e) ?? name}");
             return new { e.Id };
         });
         g.MapPost(path, (T dto, Ops ops) => Save(0, dto, ops)).Need(need);

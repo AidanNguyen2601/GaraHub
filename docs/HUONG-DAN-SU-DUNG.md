@@ -23,6 +23,7 @@ Dành cho nhân viên gara dùng web quản lý tại `/admin`. Mỗi người c
 
 ## 3. Giao diện
 Mở menu tài khoản (góc phải trên) → **Giao diện**. Mọi thay đổi áp dụng ngay và lưu theo tài khoản.
+- **Ngôn ngữ:** Tiếng Việt hoặc English. Trang tải lại theo ngôn ngữ mới. Màn hình đăng nhập và cuối trang chủ xe cũng có chỗ chọn ngôn ngữ.
 - **Vị trí menu:** trái, phải, trên (thanh ngang dưới đầu trang) hoặc dưới (thanh cố định cuối màn hình, tiện trên máy tính bảng).
 - **Chế độ màu:** sáng, tối, hoặc theo cài đặt của máy.
 - **Màu chủ đạo:** chọn một trong bảy màu có sẵn, hoặc **Màu khác**.
@@ -75,7 +76,8 @@ Mọi danh sách đều dùng chung cách thao tác:
 ### Quản lý, quản trị chuỗi
 - **Báo cáo chuẩn, Báo cáo động, Dashboard:** xem mục 6 đến 8.
 - **Phân quyền:** xem mục 9.
-- **Thiết lập:** nhân viên, khoang, kho, chi nhánh, thuế suất, nhật ký thao tác.
+- **Thiết lập:** nhân viên, khoang, kho, chi nhánh, thuế suất.
+- **Nhật ký thao tác:** xem mục 10.
 
 ## 6. Danh sách báo cáo
 
@@ -166,7 +168,20 @@ ORDER BY i."Date"
   - Không cấp được quyền mà mình không có, và không tự đổi quyền của mình.
   - Quản trị chuỗi luôn có mọi quyền.
 
-## 10. Câu hỏi thường gặp
+## 10. Nhật ký thao tác (Quản lý → Nhật ký thao tác)
+- Nhật ký ghi lại ai làm gì, lúc nào, ở chi nhánh nào và từ máy nào (IP): nhận xe, báo giá, phân việc, thu tiền, xuất kho, sửa danh mục, phân quyền. Đăng nhập thành công, sai mật khẩu và bị khóa cũng được ghi.
+- **Lọc:**
+  - khoảng ngày;
+  - nhóm thao tác: đăng nhập, lệnh, xưởng, kho, tiền, công thợ, khách, danh mục, phân quyền, báo cáo;
+  - người làm;
+  - từ khóa: mã lệnh, nội dung, IP.
+
+  Người được vào nhiều chi nhánh chọn được **Mọi chi nhánh**.
+- **Thay đổi:** dòng có thay đổi thì bấm ⊕ đầu dòng để xem từng trường; giá trị cũ bị gạch ngang, giá trị mới ở bên cạnh. Ví dụ: sửa giá công việc, đổi vai trò hay nhóm quyền của một người, thêm bớt quyền của một nhóm.
+- Bấm mã lệnh để mở lệnh. **Xuất Excel** xuất đủ các dòng đang lọc.
+- Cần quyền *Nhật ký thao tác: xem*.
+
+## 11. Câu hỏi thường gặp
 - **Không thấy một mục menu:** tài khoản chưa có quyền cho mục đó. Nhờ quản lý kiểm tra ở Phân quyền, thẻ Theo người dùng.
 - **"Thợ đang chạy một đồng hồ khác":** tạm dừng hoặc báo xong công đoạn đang chạy trước.
 - **"Giảm quá ...% cần quản lý thực hiện":** nhờ người có quyền *Duyệt vượt mức: giá bán*.
