@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 import 'screens/login.dart';
 import 'screens/shell.dart';
 import 'ui.dart';
@@ -41,10 +42,11 @@ class GaraApp extends StatelessWidget {
             title: 'GaraHub',
             debugShowCheckedModeBanner: false,
             theme: _theme,
-            locale: const Locale('vi'),
-            supportedLocales: const [Locale('vi')],
+            locale: Locale(lang),
+            supportedLocales: const [Locale('vi'), Locale('en')],
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            home: const Gate(),
+            // Đổi ngôn ngữ thì dựng lại toàn bộ để mọi chữ đổi theo.
+            home: Gate(key: ValueKey(lang)),
           ),
         ),
       );

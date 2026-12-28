@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garahub/api.dart';
+import 'package:garahub/i18n.dart';
 import 'package:garahub/main.dart';
 import 'package:garahub/screens/shell.dart';
 import 'package:garahub/ui.dart';
@@ -197,5 +198,34 @@ void main() {
     expect(jsonDecode(r.body), {'yes': [11], 'no': [12]});
     expect(r.headers.containsKey('X-Branch'), isFalse);
     await close(tester);
+  });
+
+  test('dịch câu, điền chỗ trống, thiếu bản dịch thì giữ tiếng Việt', () {
+    addTearDown(() => lang = 'vi');
+    expect(tl('Đăng nhập'), 'Đăng nhập');
+    lang = 'en';
+    expect(tl('Đăng nhập'), 'Sign in');
+    expect(tl('{0} mục chờ duyệt', [3]), '3 items awaiting approval');
+    expect(tl('Câu chưa có bản dịch'), 'Câu chưa có bản dịch');
+    expect(q(1234567.5), '1,234,567.5');
+    expect(roleNames['Technician'], 'Technician');
+    lang = 'vi';
+    expect(q(1234567.5), '1.234.567,5');
+    expect(roleNames['Technician'], 'Thợ sửa chữa');
+  });
+
+  testWidgets('đổi sang tiếng Anh ở màn hình đăng nhập, lưu lại và gửi kèm ngôn ngữ', (tester) async {
+    addTearDown(() => lang = 'vi');
+    final api = await open(tester, 'Technician');
+    expect(find.text('Đăng nhập'), findsWidgets);
+    await tester.tap(find.byKey(const Key('lang')));
+    await tester.pumpAndSettle();
+    expect(lang, 'en');
+    expect(find.text('Sign in'), findsWidgets);
+    expect(api.headers['Accept-Language'], 'en');
+    // Khởi động lại: đọc ngôn ngữ đã lưu.
+    lang = 'vi';
+    await api.start();
+    expect(lang, 'en');
   });
 }

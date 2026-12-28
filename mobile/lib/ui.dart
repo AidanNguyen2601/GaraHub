@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 
 const ink = Color(0xFF1D2630), blue = Color(0xFF2454A6), pale = Color(0xFFDCE6F3), amber = Color(0xFFF2A413), green = Color(0xFF1E8A5A), red = Color(0xFFC9352B), slate = Color(0xFF586675), line = Color(0xFFD3DAE1), ground = Color(0xFFEEF1F4);
 const titleFont = 'BarlowSemi';
@@ -38,45 +39,45 @@ String hm(Object? v) {
 
 String ago(Object? v) {
   final m = DateTime.now().difference(DateTime.parse(v as String)).inMinutes;
-  return m < 60 ? '${m < 0 ? 0 : m} phút' : m < 1440 ? '${m ~/ 60} giờ ${m % 60} phút' : '${m ~/ 1440} ngày';
+  return m < 60 ? tl('{0} phút', [m < 0 ? 0 : m]) : m < 1440 ? tl('{0} giờ {1} phút', [m ~/ 60, m % 60]) : tl('{0} ngày', [m ~/ 1440]);
 }
 
-/// 1.234,5; tối đa ba số lẻ.
+/// 1.234,5 (tiếng Việt) hoặc 1,234.5 (tiếng Anh); tối đa ba số lẻ.
 String q(Object? v) {
   if (v == null) return '';
   final n = ((v as num) * 1000).round() / 1000;
   final parts = n.abs().toString().split('.');
-  final whole = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
-  final dec = parts.length > 1 && parts[1] != '0' ? ',${parts[1]}' : '';
+  final whole = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => lang == 'en' ? ',' : '.');
+  final dec = parts.length > 1 && parts[1] != '0' ? '${lang == 'en' ? '.' : ','}${parts[1]}' : '';
   return '${n < 0 ? '-' : ''}$whole$dec';
 }
 
 String money(Object? v) => q((v as num? ?? 0).round());
-String dong(Object? v) => '${money(v)} đ';
+String dong(Object? v) => tl('{0} đ', [money(v)]);
 
 /// Số tiền gọn cho ô tổng: 1,2 tỷ, 45 tr.
-String short(num v) => v.abs() >= 1e9 ? '${q((v / 1e8).round() / 10)} tỷ' : v.abs() >= 1e6 ? '${q((v / 1e5).round() / 10)} tr' : money(v);
+String short(num v) => v.abs() >= 1e9 ? tl('{0} tỷ', [q((v / 1e8).round() / 10)]) : v.abs() >= 1e6 ? '${q((v / 1e5).round() / 10)} tr' : money(v);
 
 /// Đọc số tiền người dùng gõ, bỏ mọi dấu phân nhóm.
 num parseMoney(String s) => num.tryParse(s.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
 
 // ---------- Nhãn ----------
-const roleNames = {'Admin': 'Quản trị chuỗi', 'Manager': 'Quản lý', 'Foreman': 'Quản đốc', 'Advisor': 'Cố vấn dịch vụ', 'Technician': 'Thợ sửa chữa', 'Storekeeper': 'Thủ kho', 'Cashier': 'Thu ngân', 'Accountant': 'Kế toán'};
-const jobNames = {'Received': 'Mới nhận', 'Quoted': 'Chờ khách duyệt', 'Working': 'Đang sửa', 'Checking': 'Chờ kiểm tra cuối', 'Ready': 'Chờ giao', 'Delivered': 'Đã giao', 'Cancelled': 'Đã hủy'};
+Map<String, String> get roleNames => {'Admin': tl('Quản trị chuỗi'), 'Manager': tl('Quản lý'), 'Foreman': tl('Quản đốc'), 'Advisor': tl('Cố vấn dịch vụ'), 'Technician': tl('Thợ sửa chữa'), 'Storekeeper': tl('Thủ kho'), 'Cashier': tl('Thu ngân'), 'Accountant': tl('Kế toán')};
+Map<String, String> get jobNames => {'Received': tl('Mới nhận'), 'Quoted': tl('Chờ khách duyệt'), 'Working': tl('Đang sửa'), 'Checking': tl('Chờ kiểm tra cuối'), 'Ready': tl('Chờ giao'), 'Delivered': tl('Đã giao'), 'Cancelled': tl('Đã hủy')};
 
 /// Trạng thái viết cho chủ xe đọc.
-const ownerNames = {'Received': 'Gara đã nhận xe', 'Quoted': 'Chờ bạn duyệt giá', 'Working': 'Đang sửa', 'Checking': 'Đang kiểm tra lần cuối', 'Ready': 'Xong, mời bạn tới lấy xe', 'Delivered': 'Đã giao xe', 'Cancelled': 'Đã hủy'};
-const stepNames = {'Waiting': 'Chưa làm', 'Working': 'Đang làm', 'Paused': 'Tạm dừng', 'Check': 'Chờ kiểm tra', 'Done': 'Xong'};
-const pauseNames = {'Parts': 'Chờ phụ tùng', 'Customer': 'Chờ khách', 'Bay': 'Chờ khoang', 'Break': 'Nghỉ', 'Switch': 'Chuyển việc', 'Done': 'Báo xong', 'Closing': 'Hết ca'};
-const tradeNames = {'Mechanic': 'Máy gầm', 'Electric': 'Điện lạnh', 'Tire': 'Lốp', 'Body': 'Đồng', 'Paint': 'Sơn', 'Care': 'Chăm sóc xe'};
-const lineNames = {'Proposed': 'Chờ duyệt', 'Approved': 'Đã duyệt', 'Declined': 'Từ chối'};
-const payerNames = {'Customer': 'Khách trả', 'Insurer': 'Bảo hiểm trả', 'Warranty': 'Bảo hành'};
-const schemeNames = {'Piece': 'Khoán theo công đoạn', 'Hours': 'Giờ công định mức', 'Percent': 'Phần trăm tiền công', 'Salary': 'Lương tháng'};
+Map<String, String> get ownerNames => {'Received': tl('Gara đã nhận xe'), 'Quoted': tl('Chờ bạn duyệt giá'), 'Working': tl('Đang sửa'), 'Checking': tl('Đang kiểm tra lần cuối'), 'Ready': tl('Xong, mời bạn tới lấy xe'), 'Delivered': tl('Đã giao xe'), 'Cancelled': tl('Đã hủy')};
+Map<String, String> get stepNames => {'Waiting': tl('Chưa làm'), 'Working': tl('Đang làm'), 'Paused': tl('Tạm dừng'), 'Check': tl('Chờ kiểm tra'), 'Done': 'Xong'};
+Map<String, String> get pauseNames => {'Parts': tl('Chờ phụ tùng'), 'Customer': tl('Chờ khách'), 'Bay': tl('Chờ khoang'), 'Break': tl('Nghỉ'), 'Switch': tl('Chuyển việc'), 'Done': tl('Báo xong'), 'Closing': tl('Hết ca')};
+Map<String, String> get tradeNames => {'Mechanic': tl('Máy gầm'), 'Electric': tl('Điện lạnh'), 'Tire': tl('Lốp'), 'Body': tl('Đồng'), 'Paint': tl('Sơn'), 'Care': tl('Chăm sóc xe')};
+Map<String, String> get lineNames => {'Proposed': tl('Chờ duyệt'), 'Approved': tl('Đã duyệt'), 'Declined': tl('Từ chối')};
+Map<String, String> get payerNames => {'Customer': tl('Khách trả'), 'Insurer': tl('Bảo hiểm trả'), 'Warranty': tl('Bảo hành')};
+Map<String, String> get schemeNames => {'Piece': tl('Khoán theo công đoạn'), 'Hours': tl('Giờ công định mức'), 'Percent': tl('Phần trăm tiền công'), 'Salary': tl('Lương tháng')};
 
 /// 95 phút thành 1 giờ 35.
 String mins(Object? v) {
   final m = (v as num? ?? 0).round();
-  return m < 60 ? '$m phút' : '${m ~/ 60} giờ${m % 60 == 0 ? '' : ' ${m % 60}'}';
+  return m < 60 ? tl('{0} phút', [m]) : tl('{0} giờ{1}', [m ~/ 60, m % 60 == 0 ? '' : ' ${m % 60}']);
 }
 
 /// Trong hôm nay chỉ ghi giờ.
@@ -123,7 +124,7 @@ Future<bool> confirm(BuildContext c, String title, String text, String action) a
     await showDialog<bool>(
       context: c,
       builder: (d) => AlertDialog(title: Text(title), content: Text(text), actions: [
-        TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Quay lại')),
+        TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tl('Quay lại'))),
         TextButton(onPressed: () => Navigator.pop(d, true), child: Text(action, style: const TextStyle(fontWeight: FontWeight.w700))),
       ]),
     ) ??
@@ -134,8 +135,8 @@ Future<String?> ask(BuildContext c, String title, String label, String action, {
   final text = TextEditingController(text: first);
   final r = await showDialog<String>(
     context: c,
-    builder: (d) => AlertDialog(title: Text(title), content: TextField(controller: text, autofocus: true, keyboardType: money ? TextInputType.number : TextInputType.text, decoration: InputDecoration(labelText: label, suffixText: money ? 'đ' : null)), actions: [
-      TextButton(onPressed: () => Navigator.pop(d), child: Text('Quay lại')),
+    builder: (d) => AlertDialog(title: Text(title), content: TextField(controller: text, autofocus: true, keyboardType: money ? TextInputType.number : TextInputType.text, decoration: InputDecoration(labelText: label, suffixText: money ? tl('đ') : null)), actions: [
+      TextButton(onPressed: () => Navigator.pop(d), child: Text(tl('Quay lại'))),
       TextButton(onPressed: () => Navigator.pop(d, text.text.trim()), child: Text(action, style: const TextStyle(fontWeight: FontWeight.w700))),
     ]),
   );
@@ -214,7 +215,7 @@ class _LoaderState extends State<Loader> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton(onPressed: load, child: Text('Tải lại'))]),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton(onPressed: load, child: Text(tl('Tải lại')))]),
         ),
       );
     }
@@ -222,7 +223,7 @@ class _LoaderState extends State<Loader> {
     if (error == null) return body;
     // Mất mạng: vẫn cho xem số liệu cũ nhưng nói rõ.
     return Column(children: [
-      Container(width: double.infinity, color: red, padding: const EdgeInsets.all(10), child: Text('$error ${'Đang hiện số liệu cũ.'}', style: const TextStyle(color: Colors.white))),
+      Container(width: double.infinity, color: red, padding: const EdgeInsets.all(10), child: Text('$error ${tl('Đang hiện số liệu cũ.')}', style: const TextStyle(color: Colors.white))),
       Expanded(child: body),
     ]);
   }
@@ -316,9 +317,9 @@ class Stepper2 extends StatelessWidget {
   final ValueChanged<int> onChanged;
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton.outlined(tooltip: 'Bớt', onPressed: value > min ? () => onChanged(value - 1) : null, icon: const Icon(Icons.remove)),
+        IconButton.outlined(tooltip: tl('Bớt'), onPressed: value > min ? () => onChanged(value - 1) : null, icon: const Icon(Icons.remove)),
         SizedBox(width: 38, child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
-        IconButton.outlined(tooltip: 'Thêm', onPressed: value < max ? () => onChanged(value + 1) : null, icon: const Icon(Icons.add)),
+        IconButton.outlined(tooltip: tl('Thêm'), onPressed: value < max ? () => onChanged(value + 1) : null, icon: const Icon(Icons.add)),
       ]);
 }
 
@@ -353,8 +354,10 @@ class _BusyButtonState extends State<BusyButton> {
 
 /// Ảnh của một đối tượng (job:1, step:2, ask:3); chụp thêm nếu được phép.
 class Attachments extends StatefulWidget {
-  const Attachments(this.owner, {super.key, this.canAdd = true, this.label = 'Chụp ảnh', this.onAdded});
-  final String owner, label;
+  const Attachments(this.owner, {super.key, this.canAdd = true, this.label, this.onAdded});
+  final String owner;
+  /// Chữ trên nút chụp; mặc định "Chụp ảnh".
+  final String? label;
   final bool canAdd;
   final VoidCallback? onAdded;
   @override
@@ -383,7 +386,7 @@ class _AttachmentsState extends State<Attachments> {
     final x = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 85);
     if (x == null || !mounted) return;
     setState(() => busy = true);
-    final ok = await attempt(context, () => ApiScope.read(context).upload(widget.owner, x.path), 'Đã thêm ảnh.');
+    final ok = await attempt(context, () => ApiScope.read(context).upload(widget.owner, x.path), tl('Đã thêm ảnh.'));
     if (!mounted) return;
     setState(() => busy = false);
     if (ok) {
@@ -395,7 +398,7 @@ class _AttachmentsState extends State<Attachments> {
   @override
   Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
         for (final f in files) Shot(f),
-        if (widget.canAdd) OutlinedButton.icon(onPressed: busy ? null : shoot, icon: const Icon(Icons.photo_camera_outlined), label: Text(busy ? 'Đang gửi ảnh' : widget.label)),
+        if (widget.canAdd) OutlinedButton.icon(onPressed: busy ? null : shoot, icon: const Icon(Icons.photo_camera_outlined), label: Text(busy ? tl('Đang gửi ảnh') : widget.label ?? tl('Chụp ảnh'))),
       ]);
 }
 
@@ -409,7 +412,7 @@ class Shot extends StatelessWidget {
     final api = ApiScope.of(context);
     return Semantics(
       button: true,
-      label: 'Mở ảnh',
+      label: tl('Mở ảnh'),
       child: InkWell(
         onTap: () => attempt(context, () => api.openFile({'id': file['id'], 'name': file['name'] ?? 'anh.jpg'}, job)),
         child: ClipRRect(
@@ -438,7 +441,7 @@ class Plate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Biển số $value',
+        label: tl('Biển số {0}', [value]),
         excludeSemantics: true,
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: size * .45, vertical: 2),
@@ -455,7 +458,7 @@ class Track extends StatelessWidget {
   final double height;
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Xong ${steps.where((s) => s['status'] == 'Done').length} trên ${steps.length} công đoạn',
+        label: tl('Xong {0} trên {1} công đoạn', [steps.where((s) => s['status'] == 'Done').length, steps.length]),
         child: SizedBox(
           height: height,
           child: Row(children: [
@@ -552,7 +555,7 @@ class _PickerState extends State<_Picker> {
         padding: EdgeInsets.fromLTRB(14, 14, 14, MediaQuery.viewInsetsOf(context).bottom),
         child: Column(children: [
           Heading(widget.title),
-          if (widget.list.length > 8) TextField(autocorrect: false, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Tìm'), onChanged: (v) => setState(() => find = v)),
+          if (widget.list.length > 8) TextField(autocorrect: false, decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tl('Tìm')), onChanged: (v) => setState(() => find = v)),
           Expanded(child: ListView(children: [for (final x in list) ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 4), title: Text(widget.name(x)), subtitle: widget.note == null ? null : Text(widget.note!(x)), onTap: () => Navigator.pop(context, x))])),
         ]),
       ),
@@ -562,6 +565,6 @@ class _PickerState extends State<_Picker> {
 
 /// Bỏ dấu tiếng Việt để tìm kiếm.
 String fold(String s) {
-  const from = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ', to = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+  final from = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ', to = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
   return s.toLowerCase().split('').map((c) => from.contains(c) ? to[from.indexOf(c)] : c).join();
 }

@@ -64,11 +64,11 @@ Khi `DEMO_PASSWORD` có giá trị, lần tạo CSDL đầu tiên sẽ có dữ 
 - **Nhật ký:** mọi thao tác trên, kèm lịch sử đăng nhập và vài lần đăng nhập sai.
 
 ## Ngôn ngữ
-Web quản lý và trang chủ xe có tiếng Việt và tiếng Anh. Chọn ở menu tài khoản → Giao diện, ở màn hình đăng nhập, hoặc ở cuối trang chủ xe. Ngôn ngữ lưu theo tài khoản. Thông báo lỗi từ máy chủ cũng theo ngôn ngữ đã chọn.
+Web quản lý, trang chủ xe và app có tiếng Việt và tiếng Anh. Chọn ở menu tài khoản → Giao diện, ở màn hình đăng nhập, hoặc ở cuối trang chủ xe. Ngôn ngữ lưu theo tài khoản. Thông báo lỗi từ máy chủ cũng theo ngôn ngữ đã chọn.
 - Thêm câu mới trên web: viết `tl('Câu tiếng Việt')`, rồi thêm bản dịch vào `web/src/en.ts`.
 - Thêm thông báo lỗi mới ở máy chủ: thêm bản dịch vào `src/Gara.Api/Core/I18n.English.json`.
 - Câu chưa có bản dịch thì hiện tiếng Việt.
-- App Flutter chưa có tiếng Anh.
+- App Flutter cũng có tiếng Anh: đổi ở màn hình đăng nhập (nút English/Tiếng Việt) hoặc menu tài khoản. Nhân viên thì ngôn ngữ dùng chung với web, theo tài khoản. Thêm câu mới trong app: viết `tl('Câu tiếng Việt')`, rồi thêm bản dịch vào `mobile/lib/en.dart`.
 ## Ví PayHub
 Chủ xe bấm "Trả bằng ví PayHub" ở trang theo dõi khi xe đã sửa xong. Hệ thống lập phiếu thu loại ví điện tử. App chủ xe chưa có nút này, dùng trang web. Khoản không ghi nhận được (đơn đã hủy, đã trả đủ) được hoàn tự động về ví của khách. Nhân viên hoàn tiền hoặc hủy phiếu ở đây thì cần hoàn riêng trên cổng shop của PayHub.
 

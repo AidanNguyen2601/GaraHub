@@ -173,6 +173,7 @@ QL, KT xem ở **Quản lý → Báo cáo chuẩn**. Danh sách báo cáo xem �
 ### D7. Ngôn ngữ
 - Mỗi người chọn Tiếng Việt hoặc English ở Giao diện. Lựa chọn lưu theo tài khoản: đăng nhập máy khác vẫn đúng ngôn ngữ.
 - Thông báo lỗi từ máy chủ theo ngôn ngữ đã chọn, ví dụ "Wrong username or password.".
+- App điện thoại cũng có tiếng Anh, đổi ở màn hình đăng nhập hoặc menu tài khoản; nhân viên dùng chung lựa chọn với web.
 - Dữ liệu người dùng nhập (tên khách, ghi chú, tên báo cáo) giữ nguyên như khi nhập.
 
 ### D8. Dữ liệu mẫu để đào tạo
