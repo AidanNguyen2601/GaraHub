@@ -36,7 +36,8 @@ public partial class Ops(GaraDb db, Me me)
         return _branch;
     }
 
-    public void Log(string action, string detail) => db.Audit.Add(new AuditLog { UserId = me.Id, At = Clock.UtcNow, Action = action, Detail = detail.Cut(500) });
+    /// <summary>Ghi nhật ký: loại tự suy từ tên thao tác, mã đối tượng lấy từ đầu chi tiết; changes là các dòng "Trường: cũ → mới".</summary>
+    public void Log(string action, string detail, string changes = "", string? reference = null) => db.Audit.Add(new AuditLog { UserId = me.Id, At = Clock.UtcNow, Kind = Audits.KindOf(action), Action = action.Cut(100), Ref = (reference ?? Audits.RefOf(detail)).Cut(50), Detail = detail.Cut(500), Changes = changes.Cut(4000), Ip = me.Ip });
 
     /// <summary>Số liền mạch theo chi nhánh và năm. Chỉ gọi bên trong Run.</summary>
     public async Task<string> Number(string prefix)

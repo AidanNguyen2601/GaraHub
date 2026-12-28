@@ -47,11 +47,12 @@ public static class Dynamic
         async Task<object> Save(int id, DatasetReq r, Ops ops)
         {
             var d = id == 0 ? ops.Db.Datasets.Add(new Dataset()).Entity : await ops.Db.Datasets.FindAsync(id) ?? throw AppError.NotFound("Báo cáo");
+            var old = id == 0 ? null : Audits.Copy(d);
             (d.Name, d.Folder, d.Note, d.Sql) = (r.Name.Need("tên báo cáo", 150), r.Folder.Cut(100), r.Note.Cut(1000), ReportDb.Check(r.Sql));
             (d.Params, d.Columns, d.Chart, d.GroupIds) = (JsonOf(r.Params, "[]", JsonValueKind.Array), JsonOf(r.Columns, "[]", JsonValueKind.Array), JsonOf(r.Chart, "{}", JsonValueKind.Object), r.GroupIds?.Distinct().ToList() ?? []);
             AppError.If(d.Params.Length + d.Columns.Length + d.Chart.Length > 50_000, "Cấu hình báo cáo quá lớn.");
             (d.UpdatedAt, d.UpdatedBy) = (Clock.UtcNow, ops.Me.Name);
-            ops.Log(id == 0 ? "Thêm báo cáo động" : "Sửa báo cáo động", d.Name);
+            ops.Log(id == 0 ? "Thêm báo cáo động" : "Sửa báo cáo động", d.Name, Audits.Diff(old, d), d.Name);
             await ops.Db.SaveChangesAsync();
             return new { d.Id };
         }

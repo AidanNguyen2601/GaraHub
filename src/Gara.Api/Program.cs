@@ -58,6 +58,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
             var user = int.TryParse(who.FindFirst("uid")?.Value, out var id) ? await db.Users.FindAsync(id) : null;
             if (user is null || !user.IsActive || user.Stamp.ToString() != who.FindFirst("stamp")?.Value || user.Role.ToString() != who.FindFirst("role")?.Value) { ctx.Fail("expired"); return; }
             me.User = user;
+            me.Ip = Audits.IpOf(ctx.HttpContext);
             me.Perms = Me.Resolve(user, (await db.PermGroups.AsNoTracking().Where(g => user.GroupIds.Contains(g.Id)).Select(g => g.Grants).ToListAsync()).SelectMany(x => x));
             var asked = int.TryParse(ctx.HttpContext.Request.Headers["X-Branch"], out var p) ? p : 0;
             var allowed = await db.Branches.Where(x => user.Role == Role.Admin || x.IsActive && user.BranchIds.Contains(x.Id)).OrderBy(x => x.Id).Select(x => x.Id).ToListAsync();

@@ -74,7 +74,22 @@ public class User : Entity
 }
 /// <summary>Nhóm quyền: tập quyền gán cho nhiều người dùng. Nhóm hệ thống tạo sẵn theo vai trò, sửa được nhưng không xóa được.</summary>
 public class PermGroup : Entity { public string Name { get; set; } = ""; public string Note { get; set; } = ""; public List<string> Grants { get; set; } = []; public Role? System { get; set; } [JsonIgnore] public List<string> Seen { get; set; } = []; }
-public class AuditLog : Owned { public int? UserId { get; set; } public User? User { get; set; } public DateTimeOffset At { get; set; } public string Action { get; set; } = ""; public string Detail { get; set; } = ""; }
+/// <summary>Nhật ký thao tác: ai làm gì, lúc nào, ở đâu, đổi gì.</summary>
+public class AuditLog : Owned
+{
+    public int? UserId { get; set; }
+    public User? User { get; set; }
+    public DateTimeOffset At { get; set; }
+    /// <summary>Nhóm thao tác: Job, Shop, Stock, Money, Pay, Customer, Catalog, Access, Login, System.</summary>
+    public string Kind { get; set; } = "";
+    public string Action { get; set; } = "";
+    /// <summary>Mã đối tượng (mã lệnh, mã phiếu, tên đăng nhập...) để tìm nhanh.</summary>
+    public string Ref { get; set; } = "";
+    public string Detail { get; set; } = "";
+    /// <summary>Thay đổi từng trường, mỗi dòng "Trường: cũ → mới".</summary>
+    public string Changes { get; set; } = "";
+    public string Ip { get; set; } = "";
+}
 public class Sequence { public string Key { get; set; } = ""; public int Value { get; set; } }
 public class StoredFile { public Guid Id { get; set; } public string Owner { get; set; } = ""; public string Name { get; set; } = ""; public string ContentType { get; set; } = ""; public long Size { get; set; } public DateTimeOffset At { get; set; } public int? UserId { get; set; } }
 
