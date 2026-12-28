@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
+import 'i18n.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -63,6 +64,7 @@ class Api extends ChangeNotifier {
       token = await _storage.read(key: 'token');
       owner = await _storage.read(key: 'mode') == 'owner';
       branchId = int.tryParse(await _storage.read(key: 'branch') ?? '');
+      lang = await _storage.read(key: 'lang') == 'en' ? 'en' : 'vi';
       if (token != null) await loadMe();
     } catch (_) {
       // Không đọc được phiên cũ hoặc mất mạng: về màn hình đăng nhập.
@@ -127,6 +129,15 @@ class Api extends ChangeNotifier {
       branchId = r['branchId'];
       user = r['user'];
       perms = r['perms'] is List ? {for (final x in r['perms'] as List) '$x'} : null;
+      // Ngôn ngữ theo tài khoản (cùng tùy chọn với web): máy chủ có thì dùng, chưa có thì gửi ngôn ngữ đang dùng lên.
+      _prefs = r['prefs'] is Map ? Map<String, dynamic>.from(r['prefs'] as Map) : {};
+      final want = _prefs['lang'];
+      if ((want == 'vi' || want == 'en') && want != lang) {
+        lang = want as String;
+        await _storage.write(key: 'lang', value: lang);
+      } else if (want == null && lang != 'vi') {
+        _savePrefs();
+      }
     }
     notifyListeners();
   }
@@ -140,7 +151,20 @@ class Api extends ChangeNotifier {
     await _storage.delete(key: 'token');
   }
 
-  Map<String, String> get headers => {if (token != null) 'Authorization': 'Bearer $token', if (!owner && branchId != null) 'X-Branch': '$branchId'};
+  Map<String, String> get headers => {'Accept-Language': lang, if (token != null) 'Authorization': 'Bearer $token', if (!owner && branchId != null) 'X-Branch': '$branchId'};
+
+  /// Tùy chọn của tài khoản trên máy chủ (giao diện web, ngôn ngữ...); app chỉ đổi phần ngôn ngữ.
+  Map<String, dynamic> _prefs = {};
+  void _savePrefs() => put('/auth/prefs', {..._prefs, 'lang': lang}).catchError((_) => null);
+
+  /// Đổi ngôn ngữ: lưu trên máy, nhân viên thì lưu cả vào tài khoản; dựng lại toàn bộ giao diện.
+  Future<void> setLang(String l) async {
+    if (l == lang) return;
+    lang = l;
+    await _storage.write(key: 'lang', value: l);
+    if (user != null) { _prefs['lang'] = l; _savePrefs(); }
+    notifyListeners();
+  }
 
   Future<dynamic> get(String path) => _send('GET', path);
   Future<dynamic> post(String path, [Object? body]) => _send('POST', path, body);
@@ -170,15 +194,15 @@ class Api extends ChangeNotifier {
     try {
       res = await _http.get(Uri.parse(photoUrl(f['id'], job)), headers: headers);
     } catch (_) {
-      throw ApiException('Không kết nối được máy chủ.');
+      throw ApiException(tl('Không kết nối được máy chủ.'));
     }
-    if (res.statusCode != 200) throw ApiException('Không tải được tệp.');
+    if (res.statusCode != 200) throw ApiException(tl('Không tải được tệp.'));
     final dir = await getTemporaryDirectory();
     final name = (f['name'] as String).replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
     final file = File('${dir.path}/$name');
     await file.writeAsBytes(res.bodyBytes);
     final r = await OpenFilex.open(file.path);
-    if (r.type != ResultType.done) throw ApiException('Điện thoại chưa có ứng dụng mở loại tệp này.');
+    if (r.type != ResultType.done) throw ApiException(tl('Điện thoại chưa có ứng dụng mở loại tệp này.'));
   }
 
   Future<dynamic> _guard(Future<http.StreamedResponse> Function() call) async {
@@ -187,21 +211,21 @@ class Api extends ChangeNotifier {
     try {
       res = await http.Response.fromStream(await call().timeout(const Duration(seconds: 60)));
     } catch (_) {
-      throw ApiException('Không kết nối được máy chủ.');
+      throw ApiException(tl('Không kết nối được máy chủ.'));
     }
     final text = utf8.decode(res.bodyBytes);
     dynamic data;
     try {
       data = text.isEmpty ? null : jsonDecode(text);
     } catch (_) {
-      throw ApiException('Địa chỉ máy chủ chưa đúng.');
+      throw ApiException(tl('Địa chỉ máy chủ chưa đúng.'));
     }
     if (res.statusCode < 300) return data;
     if (res.statusCode == 401 && sent != null && sent == token) await logout();
     throw ApiException(data is Map && data['message'] != null
         ? data['message']
         : res.statusCode == 401
-            ? 'Phiên đăng nhập đã hết hạn.'
-            : 'Có lỗi xảy ra, vui lòng thử lại.', res.statusCode);
+            ? tl('Phiên đăng nhập đã hết hạn.')
+            : tl('Có lỗi xảy ra, vui lòng thử lại.'), res.statusCode);
   }
 }
