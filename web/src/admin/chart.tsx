@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import dayjs from 'dayjs'
 import { money, q, short } from './ui'
+import { locale, tl } from '../i18n'
 
 export type ChartType = 'none' | 'bar' | 'line' | 'pie' | 'number'
 export type ChartSpec = { type?: ChartType; x?: string; y?: string[] }
@@ -13,10 +14,10 @@ export const fmt = (v: any, f?: string, type?: string) => {
   const k = f || (type === 'number' ? 'number' : type === 'date' ? 'date' : type === 'datetime' ? 'datetime' : 'text')
   if (k === 'money') return money(Number(v))
   if (k === 'number') return q(Number(v))
-  if (k === 'percent') return Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%'
+  if (k === 'percent') return Number(v).toLocaleString(locale, { maximumFractionDigits: 1 }) + '%'
   if (k === 'date') return dayjs(v).format('DD/MM/YYYY')
   if (k === 'datetime') return dayjs(v).format('HH:mm DD/MM/YYYY')
-  if (typeof v === 'boolean') return v ? 'Có' : 'Không'
+  if (typeof v === 'boolean') return v ? tl('Có') : tl('Không')
   return String(v)
 }
 const tick = (v: any, type?: string) => type === 'date' ? dayjs(v).format('DD/MM') : type === 'datetime' ? dayjs(v).format('DD/MM HH:mm') : String(v ?? '')
@@ -40,20 +41,20 @@ export function DataChart({ spec, data, cols = [], height = 260 }: { spec: Chart
     const i = ys[0] ?? data.columns.findIndex(c => c.type === 'number'); if (i < 0) return null
     return <div className="hero"><b>{fmt(data.rows[0][i], f(i), 'number')}</b><span>{label(data.columns[i].key)}</span></div>
   }
-  if (xi < 0 || !ys.length) return <p className="soft">Chọn cột nhãn và cột số trong phần Biểu đồ để vẽ.</p>
+  if (xi < 0 || !ys.length) return <p className="soft">{tl('Chọn cột nhãn và cột số trong phần Biểu đồ để vẽ.')}</p>
   const legend = ys.length > 1 && <div className="clegend">{ys.map((i, n) => <span key={i}><i style={{ background: S(n) }} />{label(data.columns[i].key)}</span>)}</div>
   const tip = (r: number, extra?: ReactNode) => <div className="ctip"><b>{fmt(data.rows[r][xi], f(xi), data.columns[xi].type)}</b>{ys.map((i, n) => <div key={i}><i style={{ background: S(n) }} />{label(data.columns[i].key)}<span className="num">{fmt(data.rows[r][i], f(i), 'number')}</span></div>)}{extra}</div>
 
   if (t === 'pie') {
     const yi = ys[0], all = data.rows.map((r, k) => ({ k, name: tick(r[xi], data.columns[xi].type), v: Math.max(0, Number(r[yi]) || 0) })).sort((a, b) => b.v - a.v)
-    const top = all.slice(0, 6), rest = all.slice(6).reduce((a, x) => a + x.v, 0), parts = rest > 0 ? [...top, { k: -1, name: 'Khác', v: rest }] : top
+    const top = all.slice(0, 6), rest = all.slice(6).reduce((a, x) => a + x.v, 0), parts = rest > 0 ? [...top, { k: -1, name: tl('Khác'), v: rest }] : top
     const sum = parts.reduce((a, x) => a + x.v, 0) || 1, R = Math.min(height, width) / 2 - 6, r0 = R * 0.58
     let a0 = -Math.PI / 2
     const arcs = parts.map((p, n) => { const a1 = a0 + (p.v / sum) * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0, P = (a: number, r: number) => `${R + 6 + r * Math.cos(a)},${R + 6 + r * Math.sin(a)}`; const d = parts.length === 1 ? '' : `M${P(a0, R)}A${R},${R} 0 ${big} 1 ${P(a1, R)}L${P(a1, r0)}A${r0},${r0} 0 ${big} 0 ${P(a0, r0)}Z`; a0 = a1; return { ...p, d, n } })
     const on = hover == null ? null : parts[hover]
     return <div className="chart pie" ref={ref}><svg width={2 * R + 12} height={2 * R + 12} role="img" aria-label={`${label(data.columns[yi].key)}: ${parts.map(p => `${p.name} ${fmt(p.v, f(yi), 'number')}`).join(', ')}`}>
       {parts.length === 1 ? <circle cx={R + 6} cy={R + 6} r={(R + r0) / 2} fill="none" stroke={S(0)} strokeWidth={R - r0} /> : arcs.map(a => <path key={a.n} d={a.d} fill={S(a.n)} stroke="var(--paper)" strokeWidth={2} opacity={hover == null || hover === a.n ? 1 : .45} onMouseEnter={() => setHover(a.n)} onMouseLeave={() => setHover(null)} />)}
-      <text x={R + 6} y={R + 2} textAnchor="middle" className="pv">{on ? `${Math.round(on.v / sum * 100)}%` : short(sum)}</text><text x={R + 6} y={R + 22} textAnchor="middle" className="pl">{on ? on.name : 'Tổng'}</text></svg>
+      <text x={R + 6} y={R + 2} textAnchor="middle" className="pv">{on ? `${Math.round(on.v / sum * 100)}%` : short(sum)}</text><text x={R + 6} y={R + 22} textAnchor="middle" className="pl">{on ? on.name : tl('Tổng')}</text></svg>
       <div className="clegend col">{parts.map((p, n) => <span key={n} onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(null)} className={hover === n ? 'on' : ''}><i style={{ background: S(n) }} />{p.name}<b className="num">{fmt(p.v, f(yi), 'number')}</b></span>)}</div></div>
   }
 

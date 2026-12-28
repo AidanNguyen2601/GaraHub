@@ -83,7 +83,7 @@ public static class Errors
         catch (Exception ex) when (!http.Response.HasStarted && Map(ex) is { } e)
         {
             http.Response.StatusCode = e.Status;
-            await http.Response.WriteAsJsonAsync(new { message = e.Message });
+            await http.Response.WriteAsJsonAsync(new { message = I18n.WantsEnglish(http) ? I18n.En(e.Message) : e.Message });
         }
     }
     private static (int Status, string Message)? Map(Exception ex)

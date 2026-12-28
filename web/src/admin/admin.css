@@ -150,3 +150,4 @@
 /* Nhật ký thao tác */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .changes { border-collapse: collapse; margin: 2px 0 4px 8px; font-size: 13.5px; } .changes th { text-align: left; font-weight: 500; color: var(--soft); padding: 2px 14px 2px 0; white-space: nowrap; vertical-align: top; } .changes td { padding: 2px 14px 2px 0; vertical-align: top; overflow-wrap: anywhere; } .changes td.old { color: var(--soft); text-decoration: line-through; }
+.login .langs { justify-content: center; width: 100%; margin-top: 8px; }

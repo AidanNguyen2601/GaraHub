@@ -18,8 +18,12 @@ const fill = (s: string, args: unknown[]) => args.length ? s.replace(/\{(\d+)\}/
  * Dịch một câu. Câu tiếng Việt là khóa; {0}, {1} là chỗ điền giá trị.
  * Chưa có bản dịch thì giữ tiếng Việt, để không bao giờ hiện chuỗi trống.
  */
-export function t(vi: string, ...args: unknown[]): string {
+export function tl(vi: string, ...args: unknown[]): string {
   return fill(lang === 'en' ? (en[vi] ?? vi) : vi, args)
 }
 /** Dịch nội dung do máy chủ gửi (tên quyền, tên thao tác trong nhật ký...) nếu có trong từ điển. */
-export const tr = (vi: string | null | undefined) => vi ? t(vi) : ''
+export const tr = (vi: string | null | undefined) => vi ? tl(vi) : ''
+/** Định dạng số, ngày theo ngôn ngữ. */
+export const locale = lang === 'en' ? 'en-US' : 'vi-VN'
+/** Ô chọn ngôn ngữ nhỏ cho màn hình đăng nhập và trang chủ xe. */
+export const langs: [Lang, string][] = [['vi', 'Tiếng Việt'], ['en', 'English']]

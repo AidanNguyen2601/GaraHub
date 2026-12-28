@@ -1,20 +1,21 @@
 import { useEffect, useSyncExternalStore, type CSSProperties } from 'react'
 import { Button, ColorPicker, Drawer, Radio, Segmented, Select, Space, theme as antTheme, type ThemeConfig } from 'antd'
-import { usePref } from './prefs'
+import { prefs, usePref } from './prefs'
+import { lang, langs, setLang, tl, type Lang } from '../i18n'
 
 export type MenuAt = 'left' | 'right' | 'top' | 'bottom'
 export interface Look { menu: MenuAt; color: string; font: string; size: number; mode: 'light' | 'dark' | 'auto'; dense: boolean; radius: number }
 export const plain: Look = { menu: 'left', color: '#2454A6', font: 'barlow', size: 15, mode: 'light', dense: false, radius: 4 }
 
-const colors: [string, string][] = [['#2454A6', 'Xanh áo thợ'], ['#0F7C8C', 'Xanh ngọc'], ['#1E8A5A', 'Xanh lá'], ['#B4372E', 'Đỏ đô'], ['#C25E00', 'Cam'], ['#6A3FB5', 'Tím'], ['#384452', 'Xám than']]
+const colors: [string, string][] = [['#2454A6', tl('Xanh áo thợ')], ['#0F7C8C', tl('Xanh ngọc')], ['#1E8A5A', tl('Xanh lá')], ['#B4372E', tl('Đỏ đô')], ['#C25E00', 'Cam'], ['#6A3FB5', tl('Tím')], ['#384452', tl('Xám than')]]
 export const fonts: Record<string, [string, string]> = {
-  barlow: ['Barlow (mặc định)', "'Barlow', sans-serif"],
-  system: ['Chữ của máy', "system-ui, 'Segoe UI', Roboto, sans-serif"],
+  barlow: [tl('Barlow (mặc định)'), "'Barlow', sans-serif"],
+  system: [tl('Chữ của máy'), "system-ui, 'Segoe UI', Roboto, sans-serif"],
   arial: ['Arial', 'Arial, Helvetica, sans-serif'],
   tahoma: ['Tahoma', 'Tahoma, Verdana, sans-serif'],
-  serif: ['Có chân (Times)', "'Times New Roman', Times, serif"],
+  serif: [tl('Có chân (Times)'), "'Times New Roman', Times, serif"],
 }
-const sizes: [number, string][] = [[14, 'Nhỏ'], [15, 'Vừa'], [16, 'Lớn'], [17, 'Rất lớn']]
+const sizes: [number, string][] = [[14, tl('Nhỏ')], [15, tl('Vừa')], [16, tl('Lớn')], [17, tl('Rất lớn')]]
 
 /** Trộn hai màu hex theo tỉ lệ t của màu b. */
 const mix = (a: string, b: string, t: number) => {
@@ -53,17 +54,18 @@ const Swatch = ({ c, on }: { c: string; on: boolean }) => <span className={`swat
 /** Ngăn chỉnh giao diện; mọi thay đổi áp dụng ngay và lưu theo tài khoản. */
 export function LookDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { look, save } = useLook(), set = (v: Partial<Look>) => save({ ...look, ...v })
-  const menus: [MenuAt, string][] = [['left', 'Trái'], ['right', 'Phải'], ['top', 'Trên'], ['bottom', 'Dưới']]
-  return <Drawer open={open} onClose={onClose} title="Giao diện" size={380} footer={<Space><Button onClick={() => save(undefined)}>Về mặc định</Button><Button type="primary" onClick={onClose}>Xong</Button></Space>}>
+  const menus: [MenuAt, string][] = [['left', tl('Trái')], ['right', tl('Phải')], ['top', tl('Trên')], ['bottom', tl('Dưới')]]
+  return <Drawer open={open} onClose={onClose} title={tl('Giao diện')} size={380} footer={<Space><Button onClick={() => save(undefined)}>{tl('Về mặc định')}</Button><Button type="primary" onClick={onClose}>{tl('Xong')}</Button></Space>}>
     <div className="look">
-      <section><h3>Vị trí menu</h3><div className="menupick">{menus.map(([k, n]) => <button key={k} type="button" aria-pressed={look.menu === k} onClick={() => set({ menu: k })}><i className={`mp ${k}`}><b /><u /></i>{n}</button>)}</div></section>
-      <section><h3>Chế độ màu</h3><Segmented block value={look.mode} onChange={v => set({ mode: v as Look['mode'] })} options={[{ value: 'light', label: 'Sáng' }, { value: 'dark', label: 'Tối' }, { value: 'auto', label: 'Theo máy' }]} /></section>
-      <section><h3>Màu chủ đạo</h3><div className="swatches">{colors.map(([c, n]) => <button key={c} type="button" title={n} aria-label={n} aria-pressed={look.color.toLowerCase() === c.toLowerCase()} onClick={() => set({ color: c })}><Swatch c={c} on={look.color.toLowerCase() === c.toLowerCase()} /></button>)}
-        <ColorPicker value={look.color} disabledAlpha onChangeComplete={v => set({ color: v.toHexString().slice(0, 7) })}><Button size="small">Màu khác</Button></ColorPicker></div></section>
-      <section><h3>Font chữ</h3><Select style={{ width: '100%' }} value={look.font} onChange={v => set({ font: v })} options={Object.entries(fonts).map(([k, [n, f]]) => ({ value: k, label: <span style={{ fontFamily: f }}>{n}</span> }))} /></section>
-      <section><h3>Cỡ chữ</h3><Segmented block value={look.size} onChange={v => set({ size: v as number })} options={sizes.map(([v, label]) => ({ value: v, label }))} /></section>
-      <section><h3>Mật độ</h3><Radio.Group value={look.dense} onChange={e => set({ dense: e.target.value })} options={[{ value: false, label: 'Thoáng' }, { value: true, label: 'Gọn, nhiều dòng hơn' }]} /></section>
-      <section><h3>Bo góc</h3><Segmented block value={look.radius} onChange={v => set({ radius: v as number })} options={[{ value: 0, label: 'Vuông' }, { value: 4, label: 'Vừa' }, { value: 8, label: 'Tròn' }]} /></section>
-      <p className="soft">Cài đặt lưu theo tài khoản, đăng nhập máy khác vẫn giữ.</p>
+      <section><h3>{tl('Ngôn ngữ')}{lang === 'vi' ? ' · Language' : ''}</h3><Segmented block value={lang} onChange={async v => { prefs.set('lang', v); await prefs.flush(); if (setLang(v as Lang)) location.reload() }} options={langs.map(([value, label]) => ({ value, label }))} /></section>
+      <section><h3>{tl('Vị trí menu')}</h3><div className="menupick">{menus.map(([k, n]) => <button key={k} type="button" aria-pressed={look.menu === k} onClick={() => set({ menu: k })}><i className={`mp ${k}`}><b /><u /></i>{n}</button>)}</div></section>
+      <section><h3>{tl('Chế độ màu')}</h3><Segmented block value={look.mode} onChange={v => set({ mode: v as Look['mode'] })} options={[{ value: 'light', label: tl('Sáng') }, { value: 'dark', label: tl('Tối') }, { value: 'auto', label: tl('Theo máy') }]} /></section>
+      <section><h3>{tl('Màu chủ đạo')}</h3><div className="swatches">{colors.map(([c, n]) => <button key={c} type="button" title={n} aria-label={n} aria-pressed={look.color.toLowerCase() === c.toLowerCase()} onClick={() => set({ color: c })}><Swatch c={c} on={look.color.toLowerCase() === c.toLowerCase()} /></button>)}
+        <ColorPicker value={look.color} disabledAlpha onChangeComplete={v => set({ color: v.toHexString().slice(0, 7) })}><Button size="small">{tl('Màu khác')}</Button></ColorPicker></div></section>
+      <section><h3>{tl('Font chữ')}</h3><Select style={{ width: '100%' }} value={look.font} onChange={v => set({ font: v })} options={Object.entries(fonts).map(([k, [n, f]]) => ({ value: k, label: <span style={{ fontFamily: f }}>{n}</span> }))} /></section>
+      <section><h3>{tl('Cỡ chữ')}</h3><Segmented block value={look.size} onChange={v => set({ size: v as number })} options={sizes.map(([v, label]) => ({ value: v, label }))} /></section>
+      <section><h3>{tl('Mật độ')}</h3><Radio.Group value={look.dense} onChange={e => set({ dense: e.target.value })} options={[{ value: false, label: tl('Thoáng') }, { value: true, label: tl('Gọn, nhiều dòng hơn') }]} /></section>
+      <section><h3>{tl('Bo góc')}</h3><Segmented block value={look.radius} onChange={v => set({ radius: v as number })} options={[{ value: 0, label: tl('Vuông') }, { value: 4, label: tl('Vừa') }, { value: 8, label: tl('Tròn') }]} /></section>
+      <p className="soft">{tl('Cài đặt lưu theo tài khoản, đăng nhập máy khác vẫn giữ.')}</p>
     </div></Drawer>
 }
